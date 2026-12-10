@@ -6,7 +6,7 @@
 <title>Checkout | Calmo</title>
 <meta name="robots" content="noindex">
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
-<link rel="preconnect" href="https://js.whop.com">
+<link rel="preconnect" href="https://cdn.whop.com">
 <style>
 :root{--cream:#f7f3eb;--green:#173f35;--green2:#e8f0ec;--ink:#252a26;--muted:#656a64;--line:#e2ded6;--side:#f6f4ef;--red:#942e38}
 *{box-sizing:border-box;min-width:0}
@@ -209,32 +209,60 @@ function renderSummary() {
   document.querySelectorAll('.js-total').forEach(el => el.textContent = money(OFFERS[kits].price));
 }
 
-function mountCheckout() {
+let whopLoader;
+let activeCheckout;
+let checkoutVersion = 0;
+
+function loadWhopElements() {
+  if (window.WhopElements) return Promise.resolve(window.WhopElements);
+  if (!whopLoader) {
+    whopLoader = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://cdn.whop.com/elements/amber/elements.js';
+      script.async = true;
+      script.setAttribute('data-whop-elements', '');
+      script.onload = () => {
+        if (typeof window.WhopElements === 'function') resolve(window.WhopElements);
+        else reject(new Error('Whop Elements did not initialise'));
+      };
+      script.onerror = () => reject(new Error('Whop Elements could not load'));
+      document.head.appendChild(script);
+    }).catch(error => {
+      whopLoader = null;
+      throw error;
+    });
+  }
+  return whopLoader;
+}
+
+async function mountCheckout() {
+  const version = ++checkoutVersion;
   const plan = planFor(kits), box = document.getElementById('whop-mount'), err = document.getElementById('err');
   if (!plan) { err.textContent = 'Online orders are not open yet. Please check back soon.'; err.classList.add('on'); return; }
   err.classList.remove('on');
-  box.innerHTML = '';
-  const el = document.createElement('div');
-  el.id = 'whop-embedded-checkout';
-  Object.assign(el.dataset, {
-    whopCheckoutPlanId: plan,
-    whopCheckoutTheme: 'light',
-    whopCheckoutThemeAccentColor: 'green',
-    whopCheckoutThemeBackgroundColor: '#ffffff',
-    whopCheckoutThemeBorderRadius: '10',
-    whopCheckoutThemeHighContrast: 'true',
-    whopCheckoutThemeButtonText: 'Complete order',
-    whopCheckoutCollectShipping: 'true',
-    whopCheckoutOnComplete: 'calmoCheckoutComplete',
-    whopCheckoutReturnUrl: location.origin + '/track?paid=1'
-  });
-  box.appendChild(el);
-  if (!document.querySelector('script[data-whop-loader]')) {
-    const s = document.createElement('script');
-    s.src = 'https://js.whop.com/static/checkout/loader.js';
-    s.async = true; s.dataset.whopLoader = '';
-    s.onerror = () => { err.textContent = 'The payment form could not load. Please refresh the page or try another browser.'; err.classList.add('on'); };
-    document.head.appendChild(s);
+  activeCheckout?.destroy();
+  activeCheckout = null;
+  box.replaceChildren();
+  try {
+    const whopElements = await loadWhopElements();
+    if (version !== checkoutVersion) return;
+    activeCheckout = whopElements().checkout.create({
+      plan,
+      appearance: { theme: { appearance: 'light', accentColor: 'green' } },
+      returnUrl: new URL('/track', location.origin).href,
+      onComplete: completion => {
+        if (version === checkoutVersion && completion.result === 'payment') {
+          window.calmoCheckoutComplete(plan, completion.paymentId);
+        }
+      }
+    });
+    activeCheckout.create('checkout').mount('#whop-mount');
+  } catch (error) {
+    if (version !== checkoutVersion) return;
+    activeCheckout?.destroy();
+    activeCheckout = null;
+    err.textContent = 'The payment form could not load. Please refresh the page or try another browser.';
+    err.classList.add('on');
   }
 }
 
