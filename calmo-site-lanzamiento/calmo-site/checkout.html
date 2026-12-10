@@ -78,18 +78,18 @@ h1{font-size:22px;letter-spacing:-.02em;margin:0 0 6px;color:var(--ink)}
 .total small{color:var(--muted);font-size:12px;font-weight:400;margin-right:6px}
 .savings{display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px;margin-top:4px;color:var(--green)}
 
-.promise{margin-top:22px;display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;align-items:center;background:var(--cream);border:1px solid #eadfcb;border-radius:14px;padding:16px}
-.seal{width:64px;height:64px;border-radius:50%;border:2px solid var(--green);display:grid;place-items:center;text-align:center;color:var(--green);font-weight:800;line-height:1;font-size:20px}
-.seal small{display:block;font-size:8px;letter-spacing:.06em;font-weight:700;margin-top:2px}
-.promise h4{margin:0 0 4px;font-size:17px;color:var(--green);letter-spacing:-.01em}
-.promise p{margin:0;font-size:13px;color:var(--muted)}
-
-.perks{margin-top:14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.perk{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 8px;text-align:center}
-.perk svg{width:24px;height:24px;color:var(--green);margin:0 auto 6px;display:block}
-.perk b{display:block;font-size:13px;color:var(--ink)}
-.perk small{display:block;font-size:11px;color:var(--muted);line-height:1.3;margin-top:2px}
-
+.promise{margin-top:22px;display:grid;grid-template-columns:48px minmax(0,1fr);gap:14px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.seal{width:48px;height:48px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center}
+.seal svg{width:26px;height:26px}
+.promise h4{margin:0 0 3px;font-size:16px;color:var(--ink);letter-spacing:-.01em}
+.promise p{margin:0;font-size:13px;color:var(--muted);line-height:1.45}
+.perks{margin-top:12px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:4px 18px}
+.perk{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;align-items:center;padding:12px 0}
+.perk+.perk{border-top:1px solid var(--line)}
+.ic{width:36px;height:36px;border-radius:10px;background:var(--green2);color:var(--green);display:grid;place-items:center}
+.ic svg{width:20px;height:20px}
+.perk b{display:block;font-size:14px;color:var(--ink);font-weight:600}
+.perk small{display:block;font-size:12.5px;color:var(--muted)}
 /* mobile summary toggle */
 .msum{display:none}
 @media (max-width:900px){
@@ -195,11 +195,11 @@ function summaryHTML() {
   </div>
   <div class="total"><span>Total</span><b><small>GBP</small>${money(o.price)}</b></div>
   ${save > 0 ? `<div class="savings"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12 12 20l-8-8V4h8l8 8Z"/></svg>TOTAL SAVINGS ${money(save)}</div>` : ''}
-  <div class="promise"><div class="seal">90<small>DAYS</small></div><div><h4>Love it, or we'll make it right</h4><p>Not happy within 90 days of delivery? Tell us and we'll sort it, subject to our <a href="/returns">returns policy</a>.</p></div></div>
+  <div class="promise"><div class="seal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.3 7.5 9.5 4.3-1.2 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m8.8 12.2 2.3 2.3 4.4-4.6"/></svg></div><div><h4>Love it, or we'll make it right</h4><p>Not happy within 90 days of delivery? Tell us and we'll sort it, subject to our <a href="/returns">returns policy</a>.</p></div></div>
   <div class="perks">
-    <div class="perk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7l9-4 9 4-9 4-9-4Z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/></svg><b>Tracked</b><small>tracking link emailed on dispatch</small></div>
-    <div class="perk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 12h4l3 7 4-14 3 7h4"/></svg><b>Free UK delivery</b><small>no extra fees at checkout</small></div>
-    <div class="perk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10Z"/></svg><b>Real humans</b><small>a friendly team, here to help</small></div>
+    <div class="perk"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.5h11v9h-11z"/><path d="M13.5 9.5h4l3 3v3h-7"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/></svg></span><div><b>Free UK delivery</b><small>No extra fees at checkout</small></div></div>
+    <div class="perk"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></svg></span><div><b>Tracked shipping</b><small>Tracking link emailed on dispatch</small></div></div>
+    <div class="perk"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><path d="M12 14.5v2.5"/></svg></span><div><b>Secure payment</b><small>Encrypted, processed by Whop</small></div></div>
   </div>`;
 }
 
