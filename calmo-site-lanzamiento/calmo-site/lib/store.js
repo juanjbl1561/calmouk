@@ -28,3 +28,10 @@ export async function saveOrder(id, data) {
   await redis(['SET', key(id), JSON.stringify(next)]);
   return next;
 }
+
+// Webhook retries must not replace a saved order or roll back its shipment status.
+export async function saveOrderIfAbsent(id, data) {
+  const order = String(id).trim().toUpperCase();
+  const next = { ...data, order, updatedAt: new Date().toISOString() };
+  return (await redis(['SET', key(id), JSON.stringify(next), 'NX'])) === 'OK';
+}
