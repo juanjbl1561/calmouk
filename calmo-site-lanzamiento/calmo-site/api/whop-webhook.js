@@ -89,8 +89,7 @@ export default async function handler(req, res) {
     createdAt: before?.createdAt || p.created_at || new Date().toISOString(),
   });
 
-  const force = process.env.CALMO_CONFIRMATION_RESEND_ORDER === orderId;
-  const emailed = await sendConfirmation(orderId, { force, replay: force }).catch(error => {
+  const emailed = await sendConfirmation(orderId).catch(error => {
     console.error('Confirmation email error', error.name);
     return false;
   });

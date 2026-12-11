@@ -2,15 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { confirmationEmail, deliveredEmail, sendEmail } from './email.js';
 import { getOrder, saveOrder, withOrderEmailLock } from './store.js';
 
-export async function sendConfirmation(order, { force = false, replay = false } = {}) {
+export async function sendConfirmation(order, { force = false } = {}) {
   return withOrderEmailLock(order, 'confirmation', async () => {
     const record = await getOrder(order);
     if (!record?.email) return false;
-    if (replay && record.confirmationTestResentAt) return true;
     if (!force && (record.confirmationSent || record.confirmationSentAt)) return true;
     const id = record.order.toLowerCase();
-    const key = replay ? 'calmo-private-link/' + id :
-      force ? 'calmo-confirmation-manual/' + randomUUID() : 'calmo-confirmation/' + id;
+    const key = force ? 'calmo-confirmation-manual/' + randomUUID() : 'calmo-confirmation/' + id;
     const sent = await sendEmail({
       to: record.email, ...confirmationEmail(record), idempotencyKey: key,
     });
@@ -18,7 +16,6 @@ export async function sendConfirmation(order, { force = false, replay = false } 
       const timestamp = new Date().toISOString();
       await saveOrder(order, {
         confirmationSent: true, confirmationSentAt: timestamp,
-        ...(replay ? { confirmationTestResentAt: timestamp } : {}),
       });
     }
     return sent;
