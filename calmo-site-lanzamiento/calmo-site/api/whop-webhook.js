@@ -96,18 +96,6 @@ export default async function handler(req, res) {
     }
   }
 
-  // A production replay can resend one previously sent confirmation without creating a payment.
-  if (process.env.CALMO_CONFIRMATION_RESEND_ORDER === orderId &&
-      before?.confirmationSentAt && !before.confirmationLinkCorrectionSentAt) {
-    const sent = await sendEmail({
-      to: saved.email,
-      ...confirmationEmail(saved),
-      idempotencyKey: 'calmo-confirmation-link-correction/' + orderId.toLowerCase(),
-    }).catch(() => false);
-    if (!sent) return res.status(502).json({ error: 'Confirmation email could not be sent' });
-    await saveOrder(orderId, { confirmationLinkCorrectionSentAt: new Date().toISOString() });
-  }
-
   // Purchase to Meta through the Conversions API (works even if the browser blocked the pixel).
   if (amount > 0 && currency === 'GBP' && !saved.metaPurchaseSentAt) {
     const sent = await sendMetaPurchase({ orderId, email: saved.email, amount, currency, ship })
