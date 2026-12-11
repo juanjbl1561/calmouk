@@ -41,6 +41,22 @@ function paymentAmount(payment) {
   return Number.isFinite(amount) && amount >= 0 && /^[A-Z]{3}$/.test(currency) ? { amount, currency } : null;
 }
 
+const KIT_COUNT_BY_PLAN = {
+  plan_BlXaixqwOxAXk: 1,
+  plan_xGEihqlPI0FvR: 2,
+  plan_Ghd9r1yZ7FAFJ: 3,
+};
+
+function readKitShapes(planId, metadata) {
+  const kits = KIT_COUNT_BY_PLAN[planId];
+  const square = metadata?.calmo_square_kits;
+  const round = metadata?.calmo_round_kits;
+  if (!kits || typeof square !== 'string' || typeof round !== 'string'
+    || !/^[0-3]$/.test(square) || !/^[0-3]$/.test(round)
+    || Number(square) + Number(round) !== kits) return null;
+  return { square: Number(square), round: Number(round) };
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).end();
   const body = await raw(req);
@@ -65,6 +81,8 @@ export default async function handler(req, res) {
   }
 
   const ship = payment.shipping_address ?? payment.shipping ?? payment.address ?? null;
+  const planId = payment.variant_id ?? payment.plan?.id ?? payment.plan_id ?? null;
+  const kitShapes = readKitShapes(planId, payment.metadata);
   let saved;
   try {
     saved = await saveOrderIfAbsent(orderId, {
@@ -73,7 +91,8 @@ export default async function handler(req, res) {
       shippingAddress: ship,
       status: 'processing',
       ...money,
-      planId: payment.variant_id ?? payment.plan?.id ?? payment.plan_id ?? null,
+      planId,
+      ...(kitShapes && { kitShapes }),
       product: payment.product?.title ?? payment.product_id ?? null,
       createdAt: payment.paid_at ?? payment.created_at ?? new Date().toISOString(),
     });
