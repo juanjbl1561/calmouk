@@ -282,69 +282,53 @@ function thankYou(paymentId, redirect) {
   if (paymentId) u.searchParams.set('order', paymentId);
   location.assign(u.pathname + u.search);
 }
+function unavailable(box) {
+  box.innerHTML = '<div class="pay"><p>We couldn’t start your secure checkout. Your kit selection is saved.</p><button class="pay-btn" type="button">Try again</button></div>';
+  box.querySelector('button').addEventListener('click', mountCheckout);
+}
 function fallback(box, cfg, why) {
+  if (!cfg?.url) return unavailable(box);
   console.warn('Embedded checkout unavailable:', why);
-  const url = (cfg && cfg.url) || ('https://whop.com/checkout/' + planFor(kits) + '/');
   box.innerHTML = `<div class="pay"><p style="margin:0 0 14px;font-size:14px">Our secure payment form is opening in a new step.</p>
-    <a class="pay-btn" style="display:block;text-align:center;text-decoration:none" href="${esc(url)}">Pay ${money(OFFERS[kits].price)} securely</a>
+    <a class="pay-btn" style="display:block;text-align:center;text-decoration:none" href="${esc(cfg.url)}">Pay ${money(OFFERS[kits].price)} securely</a>
     <p class="pay-note">Card, Apple Pay and Google Pay. Payment is processed securely by Whop.</p></div>`;
 }
 async function mountCheckout() {
-  const plan = planFor(kits), box = document.getElementById('whop-mount'), err = document.getElementById('err');
-  if (!plan) { err.textContent = 'Online orders are not open yet. Please check back soon.'; err.classList.add('on'); return; }
-  err.classList.remove('on');
+  const box = document.getElementById('whop-mount');
   const token = ++mountToken;
   box.innerHTML = '<div class="pay-loading">Loading secure payment…</div>';
   try { if (current && current.destroy) current.destroy(); } catch (e) {}
   current = null;
-  const guard = setTimeout(() => { if (token === mountToken && !document.getElementById('whop-pay')) fallback(box, null, 'slow'); }, 12000);
   const [cfg] = await Promise.all([getConfig(), loadElements().catch(e => e)]);
-  clearTimeout(guard);
   if (token !== mountToken) return;
+  if (!cfg?.id) return unavailable(box);
   if (!window.WhopElements) return fallback(box, cfg, 'script');
   box.innerHTML = '<div id="whop-pay"></div>';
-  // "Loaded" = Whop has put its form (an iframe) into #whop-pay. We check that directly
-  // instead of waiting for a ready event, so a working form is never replaced.
   const mount = document.getElementById('whop-pay');
   const loaded = () => !!mount.querySelector('iframe') || mount.childElementCount > 0;
-  let attempt = 0;
-  const start = useConfig => {
-    const currentAttempt = ++attempt;
-    try { if (current && current.destroy) current.destroy(); } catch (e) {}
-    mount.innerHTML = '';
-    const opts = {
-      returnUrl: location.origin + (useConfig && cfg.redirect ? cfg.redirect : '/thank-you?kits=' + kits),
+  try {
+    current = window.WhopElements().checkout.create({
+      checkoutConfiguration: cfg.id,
+      returnUrl: location.origin + cfg.redirect,
       onComplete(result) {
-        if (token === mountToken && currentAttempt === attempt &&
-            result?.result === 'payment' && /^pay_[A-Za-z0-9]+$/.test(result.paymentId)) {
-          thankYou(result.paymentId, useConfig ? cfg.redirect : null);
+        if (token === mountToken && result?.result === 'payment' && /^pay_[A-Za-z0-9]+$/.test(result.paymentId)) {
+          thankYou(result.paymentId, cfg.redirect);
         }
       },
-    };
-    if (useConfig) opts.checkoutConfiguration = cfg.id; else opts.plan = plan;
-    current = window.WhopElements().checkout.create(opts);
+    });
     current.create('checkout', {
       onError(error) {
-        if (token !== mountToken || currentAttempt !== attempt || !mount.isConnected) return;
-        console.error('Whop checkout', error?.code, error?.message);
-        if (useConfig) showPlanCheckout();
-        else fallback(box, cfg, error?.code || 'checkout');
+        if (token !== mountToken || !mount.isConnected) return;
+        fallback(box, cfg, error?.code || 'checkout');
       },
     }).mount('#whop-pay');
-  };
-  const showPlanCheckout = () => {
-    try { start(false); } catch (error) { fallback(box, cfg, error?.message); }
-  };
-  if (cfg?.id) {
-    try { start(true); } catch (error) { showPlanCheckout(); }
-  } else {
-    showPlanCheckout();
+  } catch (error) {
+    return fallback(box, cfg, error?.message);
   }
-  setTimeout(() => { if (token === mountToken && !loaded()) fallback(box, cfg, 'no form after 20s'); }, 20000);
+  setTimeout(() => {
+    if (token === mountToken && mount.isConnected && !loaded()) fallback(box, cfg, 'no form after 20s');
+  }, 20000);
 }
-
-
-
 
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-up]');
