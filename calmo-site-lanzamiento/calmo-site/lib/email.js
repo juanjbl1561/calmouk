@@ -54,6 +54,7 @@ export function confirmationEmail(o) {
 ${o.amount != null ? `<b>Total paid:</b> ${money(o.amount, o.currency)}<br>` : ''}
 ${addr ? `<b>Delivering to:</b><br>${addr}` : ''}
 </td></tr></table>
+${Number(o.amount) > 0 ? `<p style="font-size:14px;line-height:1.55;margin:16px 0 0">If you paid by card, the charge may appear as <strong>WHOP* CALMOCOUK</strong> on your statement.</p>` : ''}
 <p style="font-size:14px;line-height:1.55;margin:16px 0 0"><b>What happens next</b><br>
 We prepare your kit within 1–3 working days, then email your tracking link as soon as it ships. Delivery takes 5–7 working days, free and tracked.</p>
 ${button(track, 'Track your order')}
