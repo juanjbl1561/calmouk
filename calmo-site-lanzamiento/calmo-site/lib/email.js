@@ -1,9 +1,9 @@
 // Calmo's own customer emails, sent through Resend (resend.com).
 // Vercel env: RESEND_API_KEY, EMAIL_FROM (e.g. "Calmo <orders@calmo.co.uk>", a domain verified in Resend),
-// SITE_URL (e.g. https://calmo.co.uk). Optional: EMAIL_REPLY_TO (defaults to contact@calmo.co.uk).
+// Optional: EMAIL_REPLY_TO (defaults to contact@calmo.co.uk).
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const site = () => (process.env.SITE_URL || 'https://calmo.co.uk').replace(/\/$/, '');
+const site = 'https://calmo.co.uk';
 const money = (n, cur = 'GBP') => (n == null ? '' : new Intl.NumberFormat('en-GB', { style: 'currency', currency: cur }).format(n));
 
 export async function sendEmail({ to, subject, html, idempotencyKey }) {
@@ -39,7 +39,7 @@ const button = (href, label) =>
 
 export function confirmationEmail(o) {
   const first = (o.name || '').split(' ')[0];
-  const track = `${site()}/track?order=${encodeURIComponent(o.order)}&email=${encodeURIComponent(o.email)}`;
+  const track = `${site}/track?order=${encodeURIComponent(o.order)}&email=${encodeURIComponent(o.email)}`;
   const kits = o.metadata?.kits ? `${o.metadata.kits} ${o.metadata.kits === '1' ? 'kit' : 'kits'}` : 'Calmo DIY Photo Magnet Kit';
   const shape = o.shape === 'Mixed' ? `${o.metadata?.square_kits} Square + ${o.metadata?.round_kits} Round` : (o.shape || '');
   const a = o.shippingAddress || {};
@@ -64,7 +64,7 @@ ${button(track, 'Track your order')}
 
 export function shippedEmail(o) {
   const first = (o.name || '').split(' ')[0];
-  const track = `${site()}/track?order=${encodeURIComponent(o.order)}&email=${encodeURIComponent(o.email)}`;
+  const track = `${site}/track?order=${encodeURIComponent(o.order)}&email=${encodeURIComponent(o.email)}`;
   return {
     subject: `Your Calmo kit is on its way (${o.order})`,
     html: layout(`It's on its way${first ? ', ' + esc(first) : ''}!`, `
