@@ -92,7 +92,8 @@ li small{display:block;color:var(--muted)}
 <script>
 (function(){
   var q=new URLSearchParams(location.search);
-  var id=q.get('order')||q.get('payment_id')||q.get('receipt_id')||'';
+  var st=q.get('status');if(st&&st!=='succeeded'){location.replace('/checkout?kits='+(parseInt(q.get('kits'),10)||1)+'&cancelled=1');return;}
+  var id=q.get('order')||q.get('payment')||q.get('payment_id')||q.get('receipt_id')||'';
   id=String(id).replace(/[^A-Za-z0-9_-]/g,'').slice(0,64);
   if(id){document.getElementById('order-no').textContent=id;document.getElementById('order').hidden=false;document.getElementById('track').href='/track?order='+encodeURIComponent(id);}
   try{localStorage.removeItem('calmo_cart');}catch(e){}

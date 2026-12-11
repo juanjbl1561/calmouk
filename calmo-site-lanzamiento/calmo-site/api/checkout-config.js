@@ -35,12 +35,13 @@ export default async function handler(req, res) {
   const r = await fetch('https://api.whop.com/api/v1/checkout_configurations', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ mode: 'payment', plan_id: PLANS[kits], metadata, redirect_url: `${site.replace(/\/$/, '')}/thank-you?kits=${kits}` }),
+    body: JSON.stringify({ mode: 'payment', plan_id: PLANS[kits], metadata, redirect_url: `${site.replace(/\/$/, '')}/thank-you?kits=${kits}&value=${({1:26.95,2:39.95,3:52.95})[kits]}` }),
   });
   if (!r.ok) {
     console.error('Whop checkout_configurations', r.status, await r.text());
     return res.status(502).json({ error: 'Could not create checkout session' });
   }
   const d = await r.json();
-  return res.status(200).json({ id: d.id });
+  const url = d.purchase_url ? new URL(d.purchase_url, 'https://whop.com').toString() : null;
+  return res.status(200).json({ id: d.id, url });
 }

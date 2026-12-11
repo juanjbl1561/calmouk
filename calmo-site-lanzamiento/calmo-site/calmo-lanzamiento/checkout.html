@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Checkout | Calmo</title>
+<meta name="robots" content="noindex">
+
+<link rel="preconnect" href="https://js.whop.com">
+<style>
+:root{--cream:#f7f3eb;--green:#173f35;--green2:#e8f0ec;--ink:#252a26;--muted:#656a64;--line:#e2ded6;--side:#f6f4ef;--red:#942e38}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:#fff;color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+a{color:inherit}
+button{font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #a46c2a;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* header */
+.top{border-bottom:1px solid var(--line);padding:18px 16px 14px;text-align:center;position:relative;background:#fff}
+.top .logo img{height:58px;width:auto;display:block;margin:0 auto}
+.top .badge{display:inline-block;margin-top:8px;background:var(--cream);color:var(--green);font-weight:700;border-radius:8px;padding:6px 14px;font-size:15px}
+.top .trust{display:flex;justify-content:center;gap:18px;margin-top:8px;font-size:12px;font-weight:600;color:var(--ink);flex-wrap:wrap}
+.top .trust span{display:inline-flex;align-items:center;gap:5px}
+.top .back{position:absolute;right:max(16px,calc(50% - 560px));top:50%;transform:translateY(-50%);display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:var(--green)}
+.top .back svg{width:24px;height:24px}
+
+/* layout */
+.page{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:calc(100vh - 150px)}
+.main{padding:36px max(24px,calc(50vw - 590px)) 48px 24px;display:flex;justify-content:flex-end}
+.main-in{width:100%;max-width:560px}
+.side{background:var(--side);border-left:1px solid var(--line);padding:36px 24px 48px max(24px,calc(50vw - 590px))}
+.side-in{width:100%;max-width:460px;position:sticky;top:24px}
+h1{font-size:22px;letter-spacing:-.02em;margin:0 0 6px;color:var(--ink)}
+.sub{color:var(--muted);font-size:14px;margin:0 0 16px}
+
+/* whop mount */
+#whop-mount{min-height:0}
+.pay{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px}
+.pay-sum{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:8px;font-size:14px}
+.pay-sum li{display:flex;justify-content:space-between;gap:12px}
+.pay-sum span{color:var(--muted)}
+.pay-btn{width:100%;background:var(--green);color:#fff;border:0;border-radius:10px;padding:16px;font-weight:800;font-size:16px;min-height:54px}
+.pay-btn:disabled{opacity:.7;cursor:wait}
+.pay-note{display:flex;gap:6px;align-items:center;justify-content:center;color:var(--muted);font-size:12.5px;margin:12px 0 0;text-align:center}
+#done{display:none;text-align:center;padding:48px 8px}
+#done.on{display:block}
+#done .tick{width:64px;height:64px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;margin:0 auto 16px;font-size:32px}
+#done h2{color:var(--green);font-size:26px;margin:0 0 8px;letter-spacing:-.02em}
+#done .btn{display:inline-block;margin-top:20px;background:var(--green);color:#fff;border-radius:10px;padding:14px 26px;font-weight:700;text-decoration:none}
+.err{display:none;background:#fdf1f1;color:var(--red);border-radius:10px;padding:14px;margin-bottom:16px;font-size:14px}
+.err.on{display:block}
+.legal{margin-top:22px;padding-top:14px;border-top:1px solid var(--line);display:flex;gap:16px;flex-wrap:wrap;font-size:13px}
+.legal a{color:var(--muted)}
+
+/* summary */
+.item{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:14px;align-items:center}
+.thumb{position:relative;width:64px;height:64px;border-radius:10px;background:#fff;border:1px solid var(--line)}
+.thumb img{width:100%;height:100%;object-fit:cover;border-radius:9px;display:block}
+.thumb b{position:absolute;top:-8px;right:-8px;background:var(--ink);color:#fff;border-radius:99px;font-size:12px;min-width:22px;height:22px;display:grid;place-items:center;padding:0 6px}
+.item h3{font-size:15px;margin:0;font-weight:600}
+.item small{display:block;color:var(--muted);font-size:13px}
+.item .tag{display:inline-flex;gap:4px;align-items:center;color:var(--muted);font-size:12px;margin-top:2px}
+.price{text-align:right;white-space:nowrap}
+.price s{display:block;color:var(--muted);font-size:12px}
+.gifts{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0}
+.gifts span{background:var(--green2);color:var(--green);border-radius:99px;font-size:12px;font-weight:700;padding:4px 10px}
+
+.up{margin-top:22px}
+.up h4{margin:0 0 10px;font-size:14px}
+.up-card{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.up-card img{width:52px;height:52px;border-radius:8px;object-fit:cover}
+.up-card b{display:block;font-size:14px}
+.up-card small{color:var(--muted);font-size:12px}
+.up-card .save{color:#2d7a4f;font-weight:700}
+.up-card button{background:var(--green);color:#fff;border:0;border-radius:9px;padding:10px 16px;font-weight:700;min-height:44px}
+
+.rows{margin-top:22px;display:grid;gap:6px;font-size:14px}
+.rows div{display:flex;justify-content:space-between}
+.rows .free{color:#2d7a4f;font-weight:600}
+.total{display:flex;justify-content:space-between;align-items:baseline;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.total span{font-size:18px;font-weight:600}
+.total b{font-size:24px;letter-spacing:-.02em}
+.total small{color:var(--muted);font-size:12px;font-weight:400;margin-right:6px}
+.savings{display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px;margin-top:4px;color:var(--green)}
+
+.promise{margin-top:22px;display:grid;grid-template-columns:48px minmax(0,1fr);gap:14px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.seal{width:48px;height:48px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center}
+.seal svg{width:26px;height:26px}
+.promise h4{margin:0 0 3px;font-size:16px;color:var(--ink);letter-spacing:-.01em}
+.promise p{margin:0;font-size:13px;color:var(--muted);line-height:1.45}
+.perks{margin-top:12px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:4px 18px}
+.perk{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;align-items:center;padding:12px 0}
+.perk+.perk{border-top:1px solid var(--line)}
+.ic{width:36px;height:36px;border-radius:10px;background:var(--green2);color:var(--green);display:grid;place-items:center}
+.ic svg{width:20px;height:20px}
+.perk b{display:block;font-size:14px;color:var(--ink);font-weight:600}
+.perk small{display:block;font-size:12.5px;color:var(--muted)}
+/* mobile summary toggle */
+.msum{display:none}
+@media (max-width:900px){
+ .page{grid-template-columns:1fr}
+ .main{padding:20px 16px 40px;justify-content:center}
+ .main-in{max-width:620px;margin:0 auto}
+ .side{display:none}
+ .msum{display:block;background:var(--side);border-bottom:1px solid var(--line)}
+ .msum summary{list-style:none;display:flex;justify-content:space-between;align-items:center;padding:14px 16px;cursor:pointer;color:var(--green);font-weight:600;max-width:620px;margin:0 auto}
+ .msum summary::-webkit-details-marker{display:none}
+ .msum summary b{color:var(--ink);font-size:17px}
+ .msum summary svg{width:14px;height:14px;transition:transform .2s;margin-left:6px}
+ .msum[open] summary svg{transform:rotate(180deg)}
+ .msum .side-in{position:static;max-width:620px;margin:0 auto;padding:4px 16px 20px}
+ .top .logo img{height:44px}
+ .top .badge{font-size:13px}
+}
+</style>
+<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png?v=2"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=2"></head>
+<body>
+
+<header class="top">
+  <a class="logo" href="/" aria-label="Back to Calmo"><img src="/assets/ce53031fe1-480.webp" alt="Calmo" width="1024" height="446"></a>
+  <div class="badge">Christmas offer · Free UK delivery</div>
+  <div class="trust">
+    <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>90-Day Calmo Promise</span>
+    <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Secure Checkout</span>
+  </div>
+  <a class="back" href="/" aria-label="Back to shop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 8h12l-1 12H7L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg></a>
+</header>
+
+<details class="msum" id="msum">
+  <summary><span>Show order summary<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg></span><b class="js-total"></b></summary>
+  <div class="side-in js-summary"></div>
+</details>
+
+<div class="page">
+  <main class="main">
+    <div class="main-in">
+      <div class="err" id="err" role="alert"></div>
+      <div id="checkout-wrap">
+        <h1>Review your order</h1>
+        <p class="sub">Check your kit, then continue to secure payment. Free tracked UK delivery.</p>
+        <div id="whop-mount"></div>
+      </div>
+      <div id="done" role="status">
+        <div class="tick">✓</div>
+        <h2>Thank you for your order!</h2>
+        <p>We've emailed your receipt. Your Calmo kit will be on its way soon.</p>
+        <p id="order-no"></p>
+        <a class="btn" href="/track">Track your order</a>
+      </div>
+      <nav class="legal" aria-label="Policies">
+        <a href="/delivery">Delivery</a><a href="/returns">Returns</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/contact">Contact</a>
+      </nav>
+    </div>
+  </main>
+  <aside class="side" aria-label="Order summary">
+    <div class="side-in js-summary"></div>
+  </aside>
+</div>
+
+<script>
+{
+// ── Edit here: Whop plan IDs and prices per number of kits ──
+const PLANS = {
+  1: {Square: 'plan_BlXaixqwOxAXk', Round: ''},
+  2: {Square: 'plan_xGEihqlPI0FvR', Round: ''},
+  3: {Square: 'plan_Ghd9r1yZ7FAFJ', Round: ''}
+};
+const OFFERS = {
+  1: {price: 26.95, was: 26.95, magnets: 15, label: 'Christmas offer', gifts: ['1 extra magnet']},
+  2: {price: 39.95, was: 53.90, magnets: 30, label: '2nd kit 50% off', gifts: ['Mystery Gift #1', 'Mystery Gift #2']},
+  3: {price: 52.95, was: 80.85, magnets: 45, label: 'Buy 2, get 3rd free', gifts: ['Mystery Gift #1', 'Mystery Gift #2']}
+};
+const IMG = '/assets/3b8bb99c39-240.webp';
+
+const q = new URLSearchParams(location.search);
+let kits = Math.min(3, Math.max(1, parseInt(q.get('kits'), 10) || 1));
+// Shape chosen on the landing page: never asked again here.
+const clampN = v => Math.max(0, Math.min(3, parseInt(v, 10) || 0));
+let sq = clampN(q.get('sq')), rd = clampN(q.get('rd'));
+if (sq + rd !== kits) { const s0 = q.get('shape') === 'Round' ? 'Round' : 'Square'; sq = s0 === 'Square' ? kits : 0; rd = kits - sq; }
+const shapeOf = () => sq && rd ? 'Mixed' : (rd ? 'Round' : 'Square');
+let shape = shapeOf();
+const shapeLabel = () => sq && rd ? `${sq} Square + ${rd} Round` : shape;
+const money = n => '£' + n.toFixed(2);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function planFor(k) { const p = PLANS[k]; return (shape === 'Round' && p.Round) ? p.Round : p.Square; }
+
+function summaryHTML() {
+  const o = OFFERS[kits], save = o.was - o.price;
+  const up = kits < 3 ? OFFERS[kits + 1] : null;
+  return `
+  <div class="item">
+    <div class="thumb"><img src="${IMG}" alt="Calmo DIY photo magnet kit"><b>${kits}</b></div>
+    <div><h3>Calmo™ DIY Photo Magnet Kit</h3><small>${esc(shapeLabel())} · ${o.magnets} magnets</small>
+      <span class="tag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12 12 20l-8-8V4h8l8 8Z"/><circle cx="8.5" cy="8.5" r="1.5"/></svg>${esc(o.label)}</span></div>
+    <div class="price">${save > 0 ? `<s>${money(o.was)}</s>` : ''}${money(o.price)}</div>
+  </div>
+  <div class="gifts">${o.gifts.map(g => `<span>🎁 ${esc(g)}</span>`).join('')}</div>
+  ${up ? `<div class="up"><h4>Most families add another kit</h4>
+    <div class="up-card"><img src="${IMG}" alt=""><div><b>Upgrade to ${kits + 1} kits</b><small>${money(up.price)} total · <span class="save">${esc(up.label)}</span></small></div>
+    <button type="button" data-up="${kits + 1}">Upgrade</button></div></div>` : ''}
+  <div class="rows">
+    <div><span>Subtotal</span><span>${money(o.price)}</span></div>
+    <div><span>Shipping</span><span class="free">Free</span></div>
+  </div>
+  <div class="total"><span>Total</span><b><small>GBP</small>${money(o.price)}</b></div>
+  ${save > 0 ? `<div class="savings"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12 12 20l-8-8V4h8l8 8Z"/></svg>TOTAL SAVINGS ${money(save)}</div>` : ''}
+  <div class="promise"><div class="seal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.3 7.5 9.5 4.3-1.2 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m8.8 12.2 2.3 2.3 4.4-4.6"/></svg></div><div><h4>Love it, or we'll make it right</h4><p>Not happy within 90 days of delivery? Tell us and we'll sort it, subject to our <a href="/returns">returns policy</a>.</p></div></div>
+  <div class="perks">
+    <div class="perk"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.5h11v9h-11z"/><path d="M13.5 9.5h4l3 3v3h-7"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/></svg></span><div><b>Free UK delivery</b><small>No extra fees at checkout</small></div></div>
+    <div class="perk"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></svg></span><div><b>Tracked shipping</b><small>Tracking link emailed on dispatch</small></div></div>
+    <div class="perk"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><path d="M12 14.5v2.5"/></svg></span><div><b>Secure payment</b><small>Encrypted, processed by Whop</small></div></div>
+  </div>`;
+}
+
+function renderSummary() {
+  const h = summaryHTML();
+  document.querySelectorAll('.js-summary').forEach(el => el.innerHTML = h);
+  document.querySelectorAll('.js-total').forEach(el => el.textContent = money(OFFERS[kits].price));
+}
+
+function mountCheckout() {
+  const plan = planFor(kits), box = document.getElementById('whop-mount'), err = document.getElementById('err');
+  if (!plan) { err.textContent = 'Online orders are not open yet. Please check back soon.'; err.classList.add('on'); return; }
+  err.classList.remove('on');
+  const o = OFFERS[kits];
+  box.innerHTML = `
+    <div class="pay">
+      <ul class="pay-sum">
+        <li><span>Your kit</span><b>${kits} ${kits === 1 ? 'kit' : 'kits'} · ${esc(shapeLabel())}</b></li>
+        <li><span>Delivery</span><b>Free, tracked, 5–7 working days</b></li>
+        <li><span>Total</span><b>${money(o.price)}</b></li>
+      </ul>
+      <button type="button" id="pay-btn" class="pay-btn">Continue to secure payment</button>
+      <p class="pay-note"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> Card, Apple Pay and Google Pay. Payment is processed securely by Whop.</p>
+    </div>`;
+}
+
+async function goPay() {
+  const btn = document.getElementById('pay-btn'), err = document.getElementById('err');
+  btn.disabled = true; btn.textContent = 'Opening secure payment…';
+  let url = 'https://whop.com/checkout/' + planFor(kits) + '/';
+  try {
+    const r = await fetch('/api/checkout-config', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({kits, sq, rd})});
+    const d = r.ok ? await r.json() : null;
+    if (d && d.url) url = d.url;
+  } catch (e) {}
+  try { sessionStorage.setItem('calmo_last', JSON.stringify({kits, value: OFFERS[kits].price})); } catch (e) {}
+  location.href = url;
+}
+document.addEventListener('click', e => { if (e.target.closest('#pay-btn')) goPay(); });
+
+window.calmoCheckoutComplete = (planId, receiptId) => {
+  try { localStorage.removeItem('calmo_cart'); } catch (e) {}
+  const u = new URLSearchParams({kits: String(kits), value: OFFERS[kits].price.toFixed(2)});
+  if (receiptId) u.set('order', receiptId);
+  location.href = '/thank-you?' + u.toString();
+};
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-up]');
+  if (!b) return;
+  kits = +b.dataset.up;
+  if (rd > sq) rd++; else sq++;
+  shape = shapeOf();
+  const u = new URL(location.href); u.searchParams.set('kits', kits); u.searchParams.set('sq', sq); u.searchParams.set('rd', rd); u.searchParams.set('shape', shape); history.replaceState(null, '', u);
+  renderSummary(); mountCheckout();
+  if (window.calmoTrack) calmoTrack('AddToCart', {currency: 'GBP', value: OFFERS[kits].price});
+});
+
+renderSummary();
+mountCheckout();
+
+// Meta pixel only after consent given on the shop page
+try {
+  if (localStorage.getItem('calmo_consent') === 'yes') {
+    !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+    fbq('init', '2210559306334127'); fbq('track', 'PageView');
+  }
+} catch (e) {}
+window.calmoTrack = (ev, data) => { if (window.fbq) fbq('track', ev, data || {}); };
+}
+</script>
+</body>
+</html>
