@@ -44,8 +44,8 @@ export default async function handler(req, res) {
   const site = 'https://calmo.co.uk';
   const r = await fetch('https://api.whop.com/api/v1/checkout_configurations', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ mode: 'payment', plan_id: PLANS[kits], metadata, redirect_url: site + redirect }),
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'Api-Version-Date': '2026-12-09-3' },
+    body: JSON.stringify({ mode: 'payment', account_id: 'biz_IIncuDJF5cILly', variant_id: PLANS[kits], metadata, redirect_url: site + redirect }),
   });
   if (!r.ok) {
     console.error('Whop checkout_configurations', r.status);
