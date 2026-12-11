@@ -87,25 +87,40 @@ h1{font-size:22px;letter-spacing:-.02em;margin:0 0 6px;color:var(--ink)}
 .total small{color:var(--muted);font-size:12px;font-weight:400;margin-right:6px}
 .savings{display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px;margin-top:4px;color:var(--green)}
 
-.promise{margin-top:22px;display:grid;grid-template-columns:48px minmax(0,1fr);gap:14px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px}
-.seal{width:48px;height:48px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center}
-.seal svg{width:26px;height:26px}
-.promise h4{margin:0 0 3px;font-size:16px;color:var(--ink);letter-spacing:-.01em}
-.promise p{margin:0;font-size:13px;color:var(--muted);line-height:1.45}
-.perks{margin-top:12px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:4px 18px}
-.perk{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;align-items:center;padding:12px 0}
-.perk+.perk{border-top:1px solid var(--line)}
-.ic{width:36px;height:36px;border-radius:10px;background:var(--green2);color:var(--green);display:grid;place-items:center}
-.ic svg{width:20px;height:20px}
-.perk b{display:block;font-size:14px;color:var(--ink);font-weight:600}
-.perk small{display:block;font-size:12.5px;color:var(--muted)}
+.serif{font-family:Georgia,"Times New Roman",serif}
+.promise{margin-top:22px;display:grid;grid-template-columns:92px minmax(0,1fr);gap:16px;align-items:center;background:#eef4ef;border:1px solid #cfdfd3;border-radius:16px;padding:18px 20px}
+.seal{width:92px;height:92px;display:block}
+.promise h4{margin:0 0 6px;font:700 21px/1.2 Georgia,"Times New Roman",serif;color:var(--ink);letter-spacing:-.01em}
+.promise h4 em{color:var(--red);font-style:italic}
+.promise p{margin:0;font-size:14px;color:var(--muted);line-height:1.5}
+.promise p a{color:var(--green)}
+.perks{margin-top:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.perk{background:#fff;border:1px solid #cfdfd3;border-radius:14px;padding:16px 8px 14px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}
+.perk svg{width:28px;height:28px;color:var(--red)}
+.perk b{display:block;font:700 16px/1.2 Georgia,"Times New Roman",serif;color:var(--ink)}
+.perk small{display:block;font-size:12.5px;line-height:1.35;color:var(--muted)}
+.reviews{margin-top:12px;background:#fff;border:1px solid #cfdfd3;border-radius:16px;padding:18px 20px}
+.reviews-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px}
+.reviews-head h4{margin:0;font:700 21px/1.2 Georgia,"Times New Roman",serif;color:var(--ink)}
+.reviews-head h4 em{color:var(--red);font-style:italic}
+.reviews-head small{font-size:12px;color:var(--muted)}
+.rev{padding:14px 0;border-top:1px solid #eef0ec}
+.rev:first-of-type{border-top:0}
+.rev .stars{color:var(--green);letter-spacing:2px;font-size:14px}
+.rev q{display:block;margin:6px 0 10px;font:italic 17px/1.45 Georgia,"Times New Roman",serif;color:var(--ink);quotes:"\201C" "\201D"}
+.rev .who{display:flex;align-items:center;gap:8px;font-size:13px}
+.rev .who i{width:26px;height:26px;border-radius:50%;background:#e1ebe4;color:var(--green);font:700 10px/26px Arial,sans-serif;text-align:center;font-style:normal}
+.rev .who b{font-weight:700}.rev .who span{color:var(--muted)}
+@media (max-width:420px){.promise{grid-template-columns:72px minmax(0,1fr);padding:16px}.seal{width:72px;height:72px}.promise h4{font-size:18px}.perks{gap:7px}.perk b{font-size:14px}.perk small{font-size:11.5px}}
 /* mobile summary toggle */
 .msum{display:none}
+.trust-m{display:none}
 @media (max-width:900px){
  .page{grid-template-columns:1fr}
  .main{padding:20px 16px 40px;justify-content:center}
  .main-in{max-width:620px;margin:0 auto}
  .side{display:none}
+ .trust-m{display:block;margin-top:8px}
  .msum{display:block;background:var(--side);border-bottom:1px solid var(--line)}
  .msum summary{list-style:none;display:flex;justify-content:space-between;align-items:center;padding:14px 16px;cursor:pointer;color:var(--green);font-weight:600;max-width:620px;margin:0 auto}
  .msum summary::-webkit-details-marker{display:none}
@@ -151,13 +166,14 @@ h1{font-size:22px;letter-spacing:-.02em;margin:0 0 6px;color:var(--ink)}
         <p id="order-no"></p>
         <a class="btn" href="/track">Track your order</a>
       </div>
+      <div class="js-trust trust-m"></div>
       <nav class="legal" aria-label="Policies">
         <a href="/delivery">Delivery</a><a href="/returns">Returns</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/contact">Contact</a>
       </nav>
     </div>
   </main>
   <aside class="side" aria-label="Order summary">
-    <div class="side-in js-summary"></div>
+    <div class="side-in"><div class="js-summary"></div><div class="js-trust"></div></div>
   </aside>
 </div>
 
@@ -174,6 +190,10 @@ const OFFERS = {
   2: {price: 39.95, was: 53.90, magnets: 30, label: '2nd kit 50% off', gifts: ['Mystery Gift #1', 'Mystery Gift #2']},
   3: {price: 52.95, was: 80.85, magnets: 45, label: 'Buy 2, get 3rd free', gifts: ['Mystery Gift #1', 'Mystery Gift #2']}
 };
+// Real customer reviews only (UK law bans fake or invented reviews). Add them here once you have them, e.g.
+// {stars: 5, text: 'My daughter loves seeing her drawings on the fridge.', name: 'Sarah K.', place: 'Leeds'},
+// The "Families love us" box appears automatically when this list is not empty.
+const REVIEWS = [];
 const IMG = '/assets/3b8bb99c39-240.webp';
 
 const q = new URLSearchParams(location.search);
@@ -210,17 +230,26 @@ function summaryHTML() {
   </div>
   <div class="total"><span>Total</span><b><small>GBP</small>${money(o.price)}</b></div>
   ${save > 0 ? `<div class="savings"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12 12 20l-8-8V4h8l8 8Z"/></svg>TOTAL SAVINGS ${money(save)}</div>` : ''}
-  <div class="promise"><div class="seal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.3 7.5 9.5 4.3-1.2 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m8.8 12.2 2.3 2.3 4.4-4.6"/></svg></div><div><h4>Love it, or we'll make it right</h4><p>Not happy within 90 days of delivery? Tell us and we'll sort it, subject to our <a href="/returns">returns policy</a>.</p></div></div>
+`;
+}
+
+function trustHTML() {
+  return `
+  <div class="promise"><svg class="seal" viewBox="0 0 100 100" aria-hidden="true"><defs><path id="sealc" d="M50 50 m-36 0 a36 36 0 1 1 72 0 a36 36 0 1 1 -72 0"/></defs><circle cx="50" cy="50" r="48" fill="#173f35"/><circle cx="50" cy="50" r="26" fill="#f7f3eb"/><text font-family="Arial,Helvetica,sans-serif" font-size="8.6" font-weight="700" fill="#f7f3eb"><textPath href="#sealc" textLength="224" lengthAdjust="spacing">CALMO PROMISE • CALMO PROMISE • </textPath></text><text x="50" y="52" text-anchor="middle" font-family="Georgia,serif" font-size="20" font-weight="700" fill="#942e38">90</text><text x="50" y="63" text-anchor="middle" font-family="Arial,sans-serif" font-size="7.5" font-weight="700" letter-spacing="1.5" fill="#173f35">DAYS</text></svg><div><h4>Love it, or we'll <em>make it right</em></h4><p>Not happy within 90 days of delivery? Tell us and we'll sort it, subject to our <a href="/returns">returns policy</a>.</p></div></div>
   <div class="perks">
-    <div class="perk"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.5h11v9h-11z"/><path d="M13.5 9.5h4l3 3v3h-7"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/></svg></span><div><b>Free UK delivery</b><small>No extra fees at checkout</small></div></div>
-    <div class="perk"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></svg></span><div><b>Tracked shipping</b><small>Tracking link emailed on dispatch</small></div></div>
-    <div class="perk"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><path d="M12 14.5v2.5"/></svg></span><div><b>Secure payment</b><small>Encrypted, processed by Whop</small></div></div>
+    <div class="perk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg><b>Tracked</b><small>to your door, link emailed on dispatch</small></div>
+    <div class="perk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6"/><path d="m9.5 15.5 1.5 1.5 3-3"/></svg><b>No surprises</b><small>free UK delivery, no extra fees</small></div>
+    <div class="perk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/></svg><b>Real humans</b><small>a friendly family team, here to help</small></div>
+  </div>
+  ${REVIEWS.length ? `<div class="reviews"><div class="reviews-head"><h4>Families <em>love</em> us</h4><small>Verified Calmo customers</small></div>${REVIEWS.map(r => `<div class="rev"><div class="stars" aria-label="${r.stars} out of 5">${'★'.repeat(r.stars)}</div><q>${esc(r.text)}</q><div class="who"><i>${esc(r.name.split(' ').map(w => w[0]).join('').slice(0, 2))}</i><b>${esc(r.name)}</b><span>${esc(r.place || '')}</span></div></div>`).join('')}</div>` : ''}
   </div>`;
 }
 
 function renderSummary() {
   const h = summaryHTML();
   document.querySelectorAll('.js-summary').forEach(el => el.innerHTML = h);
+  const tr = trustHTML();
+  document.querySelectorAll('.js-trust').forEach(el => el.innerHTML = tr);
   document.querySelectorAll('.js-total').forEach(el => el.textContent = money(OFFERS[kits].price));
 }
 
