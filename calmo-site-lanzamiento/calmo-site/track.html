@@ -31,6 +31,12 @@ li small{display:block;color:var(--muted)}
 .help{margin-top:26px;font-size:13px;color:var(--muted);text-align:center}
 .help a,.back{color:var(--green)}
 .back{display:inline-block;margin-bottom:18px;font-size:14px}
+.progress{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:18px 0;padding:0;list-style:none;border:0}
+.progress li{position:relative;padding:15px 3px 0;text-align:center;font-size:clamp(10px,2.8vw,13px);border-top:3px solid #d9dfdc;color:#585f5a;margin:0}
+.progress li:before{left:50%;top:-6px;transform:translateX(-50%);background:#d9dfdc}
+.progress li.done{border-color:var(--green);color:var(--green)}.progress li.done:before{background:var(--green)}
+.progress small{display:block;font-size:11px}.parcel{display:flex;gap:10px;justify-content:space-between;align-items:center;background:#f7f3eb;padding:10px 12px;border-radius:9px;overflow-wrap:anywhere}
+.parcel button{padding:8px 12px;font-size:13px;flex:none;text-transform:none}
 </style>
 <link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png?v=2"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=2"></head>
 <body>
@@ -50,7 +56,13 @@ li small{display:block;color:var(--muted)}
 <script>
 const f=document.getElementById('f'),out=document.getElementById('out'),b=document.getElementById('b');
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const LABEL={pending:'Order received',processing:'Preparing your kit',shipped:'On its way',in_transit:'On its way',out_for_delivery:'Out for delivery',delivered:'Delivered',exception:'Delivery issue — we’re on it'};
+const LABEL={pending:'Confirmed',processing:'Preparing',shipped:'On its way',in_transit:'On its way',out_for_delivery:'Out for delivery',delivered:'Delivered',exception:'Delivery issue — please contact us'};
+const STEPS=[['confirmed','Confirmed'],['preparing','Preparing'],['shipped','On its way'],['delivered','Delivered']];
+function formatDate(value) {
+  if(!value)return '';
+  const date=new Date(value);
+  return Number.isNaN(date.valueOf())?'':date.toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'Europe/London'});
+}
 f.onsubmit=async e=>{
   e.preventDefault();
   const order=f.order.value.trim(),email=f.email.value.trim();
@@ -60,8 +72,22 @@ f.onsubmit=async e=>{
     const r=await fetch('/api/track',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({order,email})});
     const d=await r.json();
     if(!r.ok)throw new Error(d.error||'We couldn’t find that order.');
-    const ev=(d.events||[]).map(x=>`<li>${esc(x.description)}<small>${esc(x.time?new Date(x.time).toLocaleString('en-GB'):'')}</small></li>`).join('');
-    out.innerHTML=`<div class="msg"><p class="status">${esc(LABEL[d.status]||d.status)}</p><p class="meta">Order ${esc(d.order)}${d.carrier?' · '+esc(d.carrier):''}${d.trackingNumber?' · '+esc(d.trackingNumber):''}</p>${d.trackingNumber?'':'<p>Your kit is being prepared. You’ll get your tracking number by email as soon as it ships.</p>'}${ev?'<ol>'+ev+'</ol>':''}</div>`;
+    const stage=d.status==='delivered'?3:d.trackingNumber?2:d.status==='processing'?1:0;
+    const steps=STEPS.map(([key,label],index)=>{
+      const date=formatDate(d.dates?.[key]);
+      return '<li class="'+(index<=stage?'done':'')+'">'+label+(date?'<small>'+esc(date)+'</small>':'')+'</li>';
+    }).join('');
+    const number=d.trackingNumber;
+    out.innerHTML='<div class="msg"><p class="status">'+esc(LABEL[d.status]||LABEL.pending)+'</p><p class="meta">Order '+esc(d.order)+'</p>'+
+      '<ol class="progress" aria-label="Order progress">'+steps+'</ol>'+
+      (number?'<p class="parcel"><span><small>Tracking number</small><br><b>'+esc(number)+'</b></span><button type="button" id="copy-number">Copy</button></p>':'<p>We’ll email you as soon as your kit ships.</p>')+
+      (number&&!d.hasCarrierEvents?'<p>Tracking updates will appear when the carrier scans your parcel.</p>':'')+
+      (d.lastMile?'<p><a href="'+esc(d.lastMile.url)+'" target="_blank" rel="noopener noreferrer">Track with '+esc(d.lastMile.carrier)+'</a></p>':'')+'</div>';
+    const copy=document.getElementById('copy-number');
+    copy?.addEventListener('click',async()=>{
+      try{await navigator.clipboard.writeText(number);copy.textContent='Copied';}
+      catch{copy.textContent='Select the number to copy';}
+    });
   }catch(err){out.innerHTML=`<div class="msg err">${esc(err.message)}</div>`;}
   finally{b.disabled=false;b.textContent='Track order';}
 };

@@ -75,7 +75,7 @@ f.onsubmit=async e=>{e.preventDefault();$('#out2').innerHTML='';
   try{show(await call({order:f.order.value.trim()}))}catch(err){s.hidden=true;$('#out').innerHTML=`<div class="msg err">${esc(err.message)}</div>`}};
 s.onsubmit=async e=>{e.preventDefault();if(!s.tn.value.trim())return;$('#save').disabled=true;
   try{const d=await call({order:f.order.value.trim(),trackingNumber:s.tn.value.trim(),carrier:s.carrier.value.trim()||undefined});show(d);
-  $('#out2').innerHTML=`<div class="msg ok">Saved.${d.emailed?' The customer has been emailed.':' No email sent (same tracking number as before, or email not set up).'}</div>`}
+  $('#out2').innerHTML=`<div class="msg ok">Saved.${d.trackingRegistered?' Registered with Track123.':' Track123 did not register this number. Save again to retry.'}${d.emailed?' The customer has been emailed.':' No dispatch email was sent.'}</div>`}
   catch(err){$('#out2').innerHTML=`<div class="msg err">${esc(err.message)}</div>`}finally{$('#save').disabled=false}};
 </script>
 </body>

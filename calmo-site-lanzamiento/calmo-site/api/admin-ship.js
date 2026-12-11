@@ -3,6 +3,7 @@
 // Body:    { "order": "pay_XXXX", "trackingNumber": "AB123456789GB", "carrier": "Royal Mail" }
 import { getOrder, saveOrder } from '../lib/store.js';
 import { sendEmail, shippedEmail } from '../lib/email.js';
+import { registerTracking, trackingNumber as normaliseTracking } from '../lib/tracking.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).end();
@@ -14,16 +15,29 @@ export default async function handler(req, res) {
   const before = await getOrder(order);
   if (!before) return res.status(404).json({ error: 'Order not found' });
 
-  const saved = await saveOrder(order, {
-    ...(trackingNumber && { trackingNumber: String(trackingNumber).trim(), status: 'shipped', shippedAt: new Date().toISOString() }),
+  const number = normaliseTracking(trackingNumber);
+  if (trackingNumber && !number) return res.status(400).json({ error: 'Invalid tracking number' });
+  const changed = number && number !== before.trackingNumber;
+  let saved = await saveOrder(order, {
+    ...(changed && { trackingNumber: number, status: 'shipped', shippedAt: new Date().toISOString() }),
     ...(carrier && { carrier }),
     ...(status && { status }),
   });
-  // Email the customer the first time a tracking number is added (or when it changes).
-  let emailed = false;
-  if (saved.trackingNumber && saved.trackingNumber !== before.trackingNumber) {
-    emailed = await sendEmail({ to: saved.email, ...shippedEmail(saved) }).catch(() => false);
-    if (emailed) await saveOrder(order, { shippedEmailAt: new Date().toISOString() });
+  let trackingRegistered = Boolean(number && saved.track123RegisteredNumber === number);
+  if (number && !trackingRegistered) {
+    trackingRegistered = await registerTracking(number).catch(() => false);
+    if (trackingRegistered) saved = await saveOrder(order, { track123RegisteredNumber: number });
   }
-  return res.status(200).json({ ...saved, emailed });
+  let emailed = false;
+  const previouslySent = before.shippedEmailTrackingNumber ||
+    (before.shippedEmailAt ? before.trackingNumber : null);
+  if (number && saved.email && number !== previouslySent) {
+    emailed = await sendEmail({
+      to: saved.email,
+      ...shippedEmail(saved),
+      idempotencyKey: 'calmo-shipped/' + saved.order + '/' + number,
+    }).catch(() => false);
+    if (emailed) saved = await saveOrder(order, { shippedEmailAt: new Date().toISOString(), shippedEmailTrackingNumber: number });
+  }
+  return res.status(200).json({ ...saved, emailed, trackingRegistered });
 }

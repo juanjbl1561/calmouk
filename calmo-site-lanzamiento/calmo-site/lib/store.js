@@ -28,3 +28,14 @@ export async function saveOrder(id, data) {
   await redis(['SET', key(id), JSON.stringify(next)]);
   return next;
 }
+
+export async function getParcelCache(number) {
+  const value = await redis(['GET', 'parcel:' + number]);
+  if (!value) return null;
+  const { checkedAt, parcel } = JSON.parse(value);
+  return { fresh: Date.now() - checkedAt < (parcel?.hasEvents ? 3 * 60 : 15) * 60_000, parcel };
+}
+
+export async function saveParcelCache(number, parcel) {
+  await redis(['SET', 'parcel:' + number, JSON.stringify({ checkedAt: Date.now(), parcel }), 'EX', 90 * 86400]);
+}
