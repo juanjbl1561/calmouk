@@ -276,11 +276,11 @@ async function getConfig() {
     return r.ok ? await r.json() : null;
   } catch (e) { return null; }
 }
-function thankYou(paymentId) {
+function thankYou(paymentId, redirect) {
   try { localStorage.removeItem('calmo_cart'); } catch (e) {}
-  const u = new URLSearchParams({kits: String(kits), value: OFFERS[kits].price.toFixed(2)});
-  if (paymentId) u.set('order', paymentId);
-  location.href = '/thank-you?' + u.toString();
+  const u = new URL(redirect || '/thank-you?kits=' + kits, location.origin);
+  if (paymentId) u.searchParams.set('order', paymentId);
+  location.assign(u.pathname + u.search);
 }
 function fallback(box, cfg, why) {
   console.warn('Embedded checkout unavailable:', why);
@@ -313,11 +313,11 @@ async function mountCheckout() {
     try { if (current && current.destroy) current.destroy(); } catch (e) {}
     mount.innerHTML = '';
     const opts = {
-      returnUrl: location.origin + '/thank-you?kits=' + kits + '&value=' + OFFERS[kits].price.toFixed(2),
+      returnUrl: location.origin + (useConfig && cfg.redirect ? cfg.redirect : '/thank-you?kits=' + kits),
       onComplete(result) {
         if (token === mountToken && currentAttempt === attempt &&
             result?.result === 'payment' && /^pay_[A-Za-z0-9]+$/.test(result.paymentId)) {
-          thankYou(result.paymentId);
+          thankYou(result.paymentId, useConfig ? cfg.redirect : null);
         }
       },
     };

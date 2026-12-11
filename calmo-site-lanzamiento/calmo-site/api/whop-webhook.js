@@ -7,19 +7,35 @@ import { sendEmail, confirmationEmail } from '../lib/email.js';
 
 export const config = { api: { bodyParser: false } };
 
-const raw = req => new Promise((ok, ko) => { let b = ''; req.on('data', c => (b += c)); req.on('end', () => ok(b)); req.on('error', ko); });
+async function raw(req) {
+  const chunks = [];
+  for await (const chunk of req) chunks.push(Buffer.from(chunk));
+  return Buffer.concat(chunks);
+}
 
-// Whop signs webhooks with the Standard Webhooks scheme (webhook-id / webhook-timestamp / webhook-signature).
-function verify(body, h, secret) {
-  const id = h['webhook-id'], ts = h['webhook-timestamp'], sig = h['webhook-signature'];
-  if (!id || !ts || !sig) return false;
-  if (Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false;
-  const key = Buffer.from(secret.replace(/^whsec_/, ''), 'base64');
-  const expected = crypto.createHmac('sha256', key).update(`${id}.${ts}.${body}`).digest('base64');
-  return sig.split(' ').some(s => {
-    const v = s.split(',')[1] || '';
-    return v.length === expected.length && crypto.timingSafeEqual(Buffer.from(v), Buffer.from(expected));
+function verify(body, headers, secret) {
+  const id = headers['webhook-id'];
+  const timestamp = headers['webhook-timestamp'];
+  const signatures = headers['webhook-signature'];
+  if (typeof id !== 'string' || typeof timestamp !== 'string' || typeof signatures !== 'string') return false;
+  if (!/^\d+$/.test(timestamp) || Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false;
+  const key = secret.startsWith('whsec_') ? Buffer.from(secret.slice(6), 'base64') : secret;
+  const expected = crypto.createHmac('sha256', key).update(id + '.' + timestamp + '.').update(body).digest('base64');
+  return signatures.split(/\s+/).some(signature => {
+    const [version, value] = signature.split(',');
+    return version === 'v1' && value?.length === expected.length &&
+      crypto.timingSafeEqual(Buffer.from(value, 'ascii'), Buffer.from(expected, 'ascii'));
   });
+}
+
+const count = value => /^[0-3]$/.test(String(value)) ? Number(value) : null;
+
+function chargedAmount(payment) {
+  const money = payment.amount_charged ?? payment.final_amount ?? payment.total;
+  const value = typeof money === 'object' ? money?.amount : money;
+  const amount = typeof value === 'number' || (typeof value === 'string' && value.trim()) ? Number(value) : NaN;
+  const currency = String(money?.currency || payment.currency || '').toUpperCase();
+  return { amount: Number.isFinite(amount) && amount >= 0 ? amount : null, currency: currency || null };
 }
 
 export default async function handler(req, res) {
@@ -28,44 +44,63 @@ export default async function handler(req, res) {
   const secret = process.env.WHOP_WEBHOOK_SECRET;
   if (!secret || !verify(body, req.headers, secret)) return res.status(401).json({ error: 'Invalid signature' });
 
-  const evt = JSON.parse(body);
+  let evt;
+  try { evt = JSON.parse(body.toString('utf8')); }
+  catch { return res.status(400).json({ error: 'Invalid event body' }); }
   const type = evt.type || evt.action;
-  if (!/payment\.succeeded/.test(type || '')) return res.status(200).json({ ignored: type });
+  if (type !== 'payment.succeeded') return res.status(200).json({ ignored: type });
 
   const p = evt.data || {};
   const orderId = p.id;                                   // Whop payment id = the order number the customer sees
-  const email = p.user?.email || p.email || p.billing_address?.email;
-  if (!orderId || !email) return res.status(200).json({ skipped: 'missing id or email' });
+  const email = p.customer_email || p.user?.email || p.email || p.billing_address?.email;
+  if (!/^pay_[a-z0-9]+$/i.test(orderId || '') || typeof email !== 'string' || !email.trim()) return res.status(200).json({ skipped: 'missing id or email' });
 
-  const amount = Number(p.final_amount ?? p.total ?? p.subtotal ?? 0) || null;
-  const currency = String(p.currency || 'gbp').toUpperCase();
-  const ship = p.shipping_address || p.shipping || p.address || p.billing_address || null;
-  const before = await getOrder(orderId).catch(() => null);
+  const before = await getOrder(orderId);
+  const charge = chargedAmount(p);
+  const amount = charge.amount ?? before?.amount ?? null;
+  const currency = charge.currency ?? before?.currency ?? null;
+  const ship = p.shipping_address || p.shipping?.address || p.shipping || before?.shippingAddress || null;
+  const metadata = { ...before?.metadata, ...p.metadata };
+  const square = count(metadata.calmo_square_kits ?? metadata.square_kits ?? before?.kitShapes?.square);
+  const round = count(metadata.calmo_round_kits ?? metadata.round_kits ?? before?.kitShapes?.round);
+  const hasShape = square !== null && round !== null && square + round > 0 && square + round <= 3;
+  const shape = hasShape ? (square && round ? 'Mixed' : round ? 'Round' : 'Square') : metadata.shape || before?.shape || null;
+  const supplierOrder = hasShape ? [
+    square && square + ' x Square kit (16 magnets)',
+    round && round + ' x Round kit (16 magnets)',
+  ].filter(Boolean).join(' + ') : metadata.supplier_order || before?.supplierOrder || null;
   const saved = await saveOrder(orderId, {
-    email,
-    name: p.user?.name || ship?.name || null,
+    email: email.trim().toLowerCase(),
+    name: ship?.name || p.user?.name || before?.name || null,
     shippingAddress: ship,
-    status: 'processing',
+    ...(!before?.status && { status: 'processing', preparingAt: new Date().toISOString() }),
     amount,
     currency,
-    planId: p.plan?.id || p.plan_id || null,
-    product: p.product?.title || p.plan?.id || null,
-    shape: p.metadata?.shape || null,
-    supplierOrder: p.metadata?.supplier_order || null,
-    metadata: p.metadata || null,
-    createdAt: p.created_at || new Date().toISOString(),
+    planId: p.variant_id || p.plan?.id || p.plan_id || before?.planId || null,
+    product: p.product?.title || before?.product || null,
+    shape,
+    square_kits: hasShape ? square : null,
+    round_kits: hasShape ? round : null,
+    ...(hasShape && { kitShapes: { square, round } }),
+    supplierOrder,
+    metadata,
+    createdAt: before?.createdAt || p.created_at || new Date().toISOString(),
   });
 
   // Calmo's own order confirmation (once per order, even if Whop retries the webhook).
   if (!before?.confirmationSentAt) {
     const m = confirmationEmail(saved);
-    if (await sendEmail({ to: email, ...m }).catch(e => (console.error('confirm email', e), false))) {
+    if (await sendEmail({ to: saved.email, ...m, idempotencyKey: 'calmo-confirmation/' + orderId.toLowerCase() }).catch(e => (console.error('confirm email', e), false))) {
       await saveOrder(orderId, { confirmationSentAt: new Date().toISOString() });
     }
   }
 
   // Purchase to Meta through the Conversions API (works even if the browser blocked the pixel).
-  await sendMetaPurchase({ orderId, email, amount, currency, ship }).catch(e => console.error('Meta CAPI', e));
+  if (amount > 0 && currency === 'GBP' && !saved.metaPurchaseSentAt) {
+    const sent = await sendMetaPurchase({ orderId, email: saved.email, amount, currency, ship })
+      .catch(() => false);
+    if (sent) await saveOrder(orderId, { metaPurchaseSentAt: new Date().toISOString() });
+  }
   return res.status(200).json({ ok: true });
 }
 
@@ -89,12 +124,13 @@ async function sendMetaPurchase({ orderId, email, amount, currency, ship }) {
       action_source: 'website',
       event_source_url: process.env.SITE_URL || 'https://calmo.co.uk/',
       user_data,
-      custom_data: { currency, value: amount || 0, order_id: String(orderId) },
+      custom_data: { currency, value: amount, order_id: String(orderId) },
     }],
     ...(process.env.META_TEST_EVENT_CODE && { test_event_code: process.env.META_TEST_EVENT_CODE }),
   };
   const r = await fetch(`https://graph.facebook.com/v21.0/${pixel}/events?access_token=${encodeURIComponent(token)}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
-  if (!r.ok) console.error('Meta CAPI error', r.status, await r.text());
+  if (!r.ok) console.error('Meta CAPI error', r.status);
+  return r.ok;
 }

@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Thank you | Calmo</title><meta name="robots" content="noindex">
+<title>Thank you | Calmo</title><meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
 
 <style>
 :root{--cream:#f7f3eb;--green:#173f35;--green2:#457b62;--ink:#252a26;--muted:#656a64;--line:#e2ddd2}
@@ -63,6 +64,7 @@ li small{display:block;color:var(--muted)}
   <h1>Thank you for your order!</h1>
   <p class="sub" style="margin:0">Your Calmo kit is in good hands. We've emailed your receipt.</p>
   <div class="order" id="order" hidden>Order number: <b id="order-no"></b></div>
+  <p class="sub" id="receipt-summary" hidden></p>
   <p class="sub">If you paid by card, the charge may appear as <strong>WHOP* CALMOCOUK</strong> on your statement.</p>
 </section>
 
@@ -93,21 +95,35 @@ li small{display:block;color:var(--muted)}
 <script>
 (function(){
   var q=new URLSearchParams(location.search);
-  var st=q.get('status');if(st&&st!=='succeeded'){location.replace('/checkout?kits='+(parseInt(q.get('kits'),10)||1)+'&cancelled=1');return;}
+  var st=q.get('status')||q.get('checkout_status');if(['failed','cancelled','canceled','declined','expired'].includes(st)){location.replace('/checkout?kits='+(parseInt(q.get('kits'),10)||1)+'&cancelled=1');return;}
   var id=q.get('order')||q.get('payment')||q.get('payment_id')||q.get('receipt_id')||'';
   id=String(id).replace(/[^A-Za-z0-9_-]/g,'').slice(0,64);
   if(id){document.getElementById('order-no').textContent=id;document.getElementById('order').hidden=false;document.getElementById('track').href='/track?order='+encodeURIComponent(id);}
   try{localStorage.removeItem('calmo_cart');}catch(e){}
-  // Browser Purchase only with consent; same event_id as the server (Conversions API) so Meta counts it once.
-  try{
-    var value=parseFloat(q.get('value'));
-    if(/^pay_/.test(id)&&localStorage.getItem('calmo_consent')==='yes'&&!sessionStorage.getItem('px_'+id)){
-      !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
-      fbq('init','2210559306334127');fbq('track','PageView');
-      fbq('track','Purchase',{currency:'GBP',value:isFinite(value)?value:0,num_items:parseInt(q.get('kits'),10)||1},{eventID:id});
-      sessionStorage.setItem('px_'+id,'1');
+  var receipt=q.get('receipt');
+  if(!/^pay_[a-z0-9]+$/i.test(id)||!/^[a-f0-9]{48}$/.test(receipt||''))return;
+  async function showReceipt(){
+    for(var attempt=0;attempt<8;attempt++){
+      var response=await fetch('/api/order-receipt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({order:id,receipt:receipt})});
+      if(response.ok){
+        var data=await response.json(), summary=document.getElementById('receipt-summary');
+        var kits=(data.square||0)+(data.round||0);
+        var parts=[data.square&&data.square+' Square',data.round&&data.round+' Round'].filter(Boolean);
+        if(data.currency==='GBP'&&Number.isFinite(data.amount))parts.push('£'+data.amount.toFixed(2));
+        summary.textContent=parts.join(' · ');summary.hidden=!parts.length;
+        if(data.currency==='GBP'&&data.amount>0&&localStorage.getItem('calmo_consent')==='yes'&&!sessionStorage.getItem('px_'+id)){
+          !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+          fbq('init','2210559306334127');fbq('track','PageView');
+          fbq('track','Purchase',{currency:'GBP',value:data.amount,num_items:kits},{eventID:id});
+          sessionStorage.setItem('px_'+id,'1');
+        }
+        return;
+      }
+      if(response.status!==404)return;
+      await new Promise(function(resolve){setTimeout(resolve,1500)});
     }
-  }catch(e){}
+  }
+  showReceipt().catch(function(){});
 })();
 </script>
 </body>

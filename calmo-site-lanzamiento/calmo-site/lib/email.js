@@ -6,19 +6,19 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const site = () => (process.env.SITE_URL || 'https://calmo.co.uk').replace(/\/$/, '');
 const money = (n, cur = 'GBP') => (n == null ? '' : new Intl.NumberFormat('en-GB', { style: 'currency', currency: cur }).format(n));
 
-export async function sendEmail({ to, subject, html }) {
+export async function sendEmail({ to, subject, html, idempotencyKey }) {
   const key = process.env.RESEND_API_KEY;
-  if (!key) { console.warn('RESEND_API_KEY not set, email skipped:', subject); return false; }
+  if (!key) { console.warn('RESEND_API_KEY not set, email skipped'); return false; }
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...(idempotencyKey && { 'Idempotency-Key': idempotencyKey }) },
     body: JSON.stringify({
       from: process.env.EMAIL_FROM || 'Calmo <orders@calmo.co.uk>',
       reply_to: process.env.EMAIL_REPLY_TO || 'contact@calmo.co.uk',
       to: [to], subject, html,
     }),
   });
-  if (!r.ok) { console.error('Resend error', r.status, await r.text()); return false; }
+  if (!r.ok) { console.error('Resend error', r.status); return false; }
   return true;
 }
 
@@ -51,7 +51,7 @@ export function confirmationEmail(o) {
 <table role="presentation" width="100%" style="background:#f7f3eb;border-radius:10px;font-size:14px" cellpadding="12"><tr><td>
 <b>Order number:</b> ${esc(o.order)}<br>
 <b>Your kit:</b> Calmo DIY Photo Magnet Kit · ${esc(kits)}${shape ? ' · ' + esc(shape) : ''}${o.metadata?.magnets ? ' · ' + esc(o.metadata.magnets) + ' magnets' : ''}<br>
-${o.amount != null ? `<b>Total paid:</b> ${money(o.amount, o.currency)}<br>` : ''}
+${o.amount != null ? `<b>Total paid:</b> ${money(o.amount, o.currency || 'GBP')}<br>` : ''}
 ${addr ? `<b>Delivering to:</b><br>${addr}` : ''}
 </td></tr></table>
 ${Number(o.amount) > 0 ? `<p style="font-size:14px;line-height:1.55;margin:16px 0 0">If you paid by card, the charge may appear as <strong>WHOP* CALMOCOUK</strong> on your statement.</p>` : ''}
@@ -71,7 +71,7 @@ export function shippedEmail(o) {
 <p style="margin:0 0 14px;font-size:15px;line-height:1.55">Good news: your Calmo kit has shipped. Expected delivery is 5–7 working days.</p>
 <table role="presentation" width="100%" style="background:#f7f3eb;border-radius:10px;font-size:14px" cellpadding="12"><tr><td>
 <b>Order number:</b> ${esc(o.order)}<br>
-<b>Tracking number:</b> ${esc(o.trackingNumber)}${o.carrier ? ` (${esc(o.carrier)})` : ''}
+<b>Tracking number:</b> ${esc(o.trackingNumber)}
 </td></tr></table>
 ${button(track, 'Track your parcel')}
 <p style="font-size:14px;line-height:1.55;margin:0"><b>While you wait:</b> start a little pile of favourite drawings, photos and notes. Printed photos work best on ordinary photo paper or thin card.</p>`),
