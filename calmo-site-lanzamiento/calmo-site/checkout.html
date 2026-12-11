@@ -132,7 +132,6 @@ h1{font-size:22px;letter-spacing:-.02em;margin:0 0 6px;color:var(--ink)}
       <div class="err" id="err" role="alert"></div>
       <div id="checkout-wrap">
         <h1>Checkout</h1>
-        <p class="sub">Enter your details below. Your kit ships from the UK.</p>
         <div id="whop-mount"></div>
       </div>
       <div id="done" role="status">
@@ -170,18 +169,30 @@ const IMG = '/assets/3b8bb99c39-240.webp';
 const q = new URLSearchParams(location.search);
 let kits = Math.min(3, Math.max(1, parseInt(q.get('kits'), 10) || 1));
 const shape = ['Square', 'Round', 'Mixed'].includes(q.get('shape')) ? q.get('shape') : 'Square';
+let squareKits = shape === 'Mixed' ? Number(q.get('squareKits')) : shape === 'Square' ? kits : 0;
+let roundKits = shape === 'Mixed' ? Number(q.get('roundKits')) : shape === 'Round' ? kits : 0;
+const upgradeShape = shape === 'Mixed' && q.get('upgradeShape') === 'Round' ? 'Round' : shape;
 const money = n => '£' + n.toFixed(2);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 function planFor(k) { const p = PLANS[k]; return (shape === 'Round' && p.Round) ? p.Round : p.Square; }
 
+function hasValidMix() {
+  return Number.isInteger(squareKits) && Number.isInteger(roundKits)
+    && squareKits > 0 && roundKits > 0 && squareKits + roundKits === kits;
+}
+
 function summaryHTML() {
   const o = OFFERS[kits], save = o.was - o.price;
-  const up = kits < 3 ? OFFERS[kits + 1] : null;
+  const validMix = shape !== 'Mixed' || hasValidMix();
+  const shapeSummary = shape === 'Mixed' && validMix
+    ? `${squareKits} Square, ${roundKits} Round`
+    : `${shape} magnets`;
+  const up = kits < 3 && validMix ? OFFERS[kits + 1] : null;
   return `
   <div class="item">
     <div class="thumb"><img src="${IMG}" alt="Calmo DIY photo magnet kit"><b>${kits}</b></div>
-    <div><h3>Calmo™ DIY Photo Magnet Kit</h3><small>${esc(shape)} magnets · ${o.magnets} magnets</small>
+    <div><h3>Calmo™ DIY Photo Magnet Kit</h3><small>${esc(shapeSummary)} · ${o.magnets} magnets</small>
       <span class="tag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12 12 20l-8-8V4h8l8 8Z"/><circle cx="8.5" cy="8.5" r="1.5"/></svg>${esc(o.label)}</span></div>
     <div class="price">${save > 0 ? `<s>${money(o.was)}</s>` : ''}${money(o.price)}</div>
   </div>
@@ -238,6 +249,11 @@ function loadWhopElements() {
 async function mountCheckout() {
   const version = ++checkoutVersion;
   const plan = planFor(kits), box = document.getElementById('whop-mount'), err = document.getElementById('err');
+  if (shape === 'Mixed' && !hasValidMix()) {
+    err.textContent = 'Please go back to the shop to choose the shape for each kit.';
+    err.classList.add('on');
+    return;
+  }
   if (!plan) { err.textContent = 'Online orders are not open yet. Please check back soon.'; err.classList.add('on'); return; }
   err.classList.remove('on');
   activeCheckout?.destroy();
@@ -248,6 +264,7 @@ async function mountCheckout() {
     if (version !== checkoutVersion) return;
     activeCheckout = whopElements().checkout.create({
       plan,
+      metadata: { calmo_square_kits: String(squareKits), calmo_round_kits: String(roundKits) },
       appearance: { theme: { appearance: 'light', accentColor: 'green' } },
       returnUrl: new URL('/track', location.origin).href,
       onComplete: completion => {
@@ -278,8 +295,18 @@ window.calmoCheckoutComplete = (planId, receiptId) => {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-up]');
   if (!b) return;
-  kits = +b.dataset.up;
-  const u = new URL(location.href); u.searchParams.set('kits', kits); history.replaceState(null, '', u);
+  const nextKits = Number(b.dataset.up);
+  const addedKits = nextKits - kits;
+  if (upgradeShape === 'Round') roundKits += addedKits;
+  else squareKits += addedKits;
+  kits = nextKits;
+  const u = new URL(location.href);
+  u.searchParams.set('kits', kits);
+  if (shape === 'Mixed') {
+    u.searchParams.set('squareKits', squareKits);
+    u.searchParams.set('roundKits', roundKits);
+  }
+  history.replaceState(null, '', u);
   renderSummary(); mountCheckout();
   if (window.calmoTrack) calmoTrack('AddToCart', {currency: 'GBP', value: OFFERS[kits].price});
 });
