@@ -242,7 +242,8 @@ function loadElements() {
 }
 async function getConfig() {
   try {
-    const r = await fetch('/api/checkout-config', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({kits, sq, rd})});
+    const ac = new AbortController(); setTimeout(() => ac.abort(), 6000);
+    const r = await fetch('/api/checkout-config', {signal: ac.signal, method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({kits, sq, rd})});
     return r.ok ? await r.json() : null;
   } catch (e) { return null; }
 }
@@ -267,7 +268,9 @@ async function mountCheckout() {
   box.innerHTML = '<div class="pay-loading">Loading secure payment…</div>';
   try { if (current && current.destroy) current.destroy(); } catch (e) {}
   current = null;
+  const guard = setTimeout(() => { if (token === mountToken && !document.getElementById('whop-pay')) fallback(box, null, 'slow'); }, 12000);
   const [cfg] = await Promise.all([getConfig(), loadElements().catch(e => e)]);
+  clearTimeout(guard);
   if (token !== mountToken) return;
   if (!window.WhopElements) return fallback(box, cfg, 'script');
   box.innerHTML = '<div id="whop-pay"></div>';
