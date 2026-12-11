@@ -87,7 +87,15 @@ const p=PLANS[kits];const shp=shapes.length===1?shapes[0]:'Mixed';
 const plan=(shp==='Round'&&p.Round)?p.Round:p.Square;
 if(!plan){msg.textContent='Online orders are not open yet. Please check back soon.';msg.hidden=false;return}
 if(window.calmoTrack)calmoTrack('InitiateCheckout',{currency:'GBP',value:PRICES[kits],num_items:kits});
-setTimeout(()=>{location.href='/checkout?kits='+kits+'&shape='+encodeURIComponent(shp)},200);
+const checkoutParams = new URLSearchParams({kits, shape: shp});
+if (shp === 'Mixed') {
+  const squareKits = cart.filter(l=>l.shape==='Square')
+    .reduce((sum,l)=>sum+offers[l.pack-1].kits*l.qty,0);
+  checkoutParams.set('squareKits',squareKits);
+  checkoutParams.set('roundKits',kits-squareKits);
+  checkoutParams.set('upgradeShape',cart[cart.length-1].shape);
+}
+setTimeout(()=>{location.href='/checkout?'+checkoutParams},200);
 };
 function loadWhop(){if(document.querySelector('script[data-whop-loader]'))return;const sc=document.createElement('script');sc.src='https://js.whop.com/static/checkout/loader.js';sc.async=true;sc.dataset.whopLoader='';document.head.appendChild(sc)}
 function openWhopCheckout(plan,info){
