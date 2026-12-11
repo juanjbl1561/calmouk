@@ -1,60 +1,25 @@
-// POST /api/whop-webhook — store orders reported by Whop after a successful payment.
+// POST /api/whop-webhook — Whop calls this when a payment succeeds and we store the order.
+// In Whop: Developer → Webhooks → URL https://YOUR-DOMAIN/api/whop-webhook, event "payment.succeeded".
+// Copy the webhook secret into Vercel as WHOP_WEBHOOK_SECRET.
 import crypto from 'node:crypto';
-import { saveOrderIfAbsent } from '../lib/store.js';
+import { saveOrder, getOrder } from '../lib/store.js';
+import { sendEmail, confirmationEmail } from '../lib/email.js';
 
 export const config = { api: { bodyParser: false } };
 
-async function raw(req) {
-  const chunks = [];
-  for await (const chunk of req) chunks.push(Buffer.from(chunk));
-  return Buffer.concat(chunks);
-}
+const raw = req => new Promise((ok, ko) => { let b = ''; req.on('data', c => (b += c)); req.on('end', () => ok(b)); req.on('error', ko); });
 
-function verify(body, headers, secret) {
-  const id = headers['webhook-id'];
-  const timestamp = headers['webhook-timestamp'];
-  const signature = headers['webhook-signature'];
-  if (typeof id !== 'string' || typeof timestamp !== 'string' || !/^\d+$/.test(timestamp) ||
-      typeof signature !== 'string' || Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false;
-
-  // Whop signs with the literal ws_ secret, including its prefix.
-  const key = secret.startsWith('whsec_')
-    ? Buffer.from(secret.slice('whsec_'.length), 'base64')
-    : Buffer.from(secret, 'utf8');
-  if (!key.length) return false;
-  const expected = crypto.createHmac('sha256', key).update(id + '.' + timestamp + '.').update(body).digest('base64');
-  return signature.split(/\s+/).some(entry => {
-    const [version, value, extra] = entry.split(',');
-    return version === 'v1' && extra === undefined && typeof value === 'string' &&
-      Buffer.byteLength(value) === expected.length &&
-      crypto.timingSafeEqual(Buffer.from(value), Buffer.from(expected));
+// Whop signs webhooks with the Standard Webhooks scheme (webhook-id / webhook-timestamp / webhook-signature).
+function verify(body, h, secret) {
+  const id = h['webhook-id'], ts = h['webhook-timestamp'], sig = h['webhook-signature'];
+  if (!id || !ts || !sig) return false;
+  if (Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false;
+  const key = Buffer.from(secret.replace(/^whsec_/, ''), 'base64');
+  const expected = crypto.createHmac('sha256', key).update(`${id}.${ts}.${body}`).digest('base64');
+  return sig.split(' ').some(s => {
+    const v = s.split(',')[1] || '';
+    return v.length === expected.length && crypto.timingSafeEqual(Buffer.from(v), Buffer.from(expected));
   });
-}
-
-function paymentAmount(payment) {
-  const money = payment.amount_charged ?? payment.final_amount ?? payment.total ?? payment.subtotal;
-  const value = typeof money === 'object' && money !== null ? money.amount : money;
-  const currency = String(money?.currency ?? payment.currency ?? '').trim().toUpperCase();
-  if ((typeof value !== 'number' && typeof value !== 'string') ||
-      (typeof value === 'string' && !/^\d+(?:\.\d+)?$/.test(value.trim()))) return null;
-  const amount = Number(value);
-  return Number.isFinite(amount) && amount >= 0 && /^[A-Z]{3}$/.test(currency) ? { amount, currency } : null;
-}
-
-const KIT_COUNT_BY_PLAN = {
-  plan_BlXaixqwOxAXk: 1,
-  plan_xGEihqlPI0FvR: 2,
-  plan_Ghd9r1yZ7FAFJ: 3,
-};
-
-function readKitShapes(planId, metadata) {
-  const kits = KIT_COUNT_BY_PLAN[planId];
-  const square = metadata?.calmo_square_kits;
-  const round = metadata?.calmo_round_kits;
-  if (!kits || typeof square !== 'string' || typeof round !== 'string'
-    || !/^[0-3]$/.test(square) || !/^[0-3]$/.test(round)
-    || Number(square) + Number(round) !== kits) return null;
-  return { square: Number(square), round: Number(round) };
 }
 
 export default async function handler(req, res) {
@@ -63,48 +28,45 @@ export default async function handler(req, res) {
   const secret = process.env.WHOP_WEBHOOK_SECRET;
   if (!secret || !verify(body, req.headers, secret)) return res.status(401).json({ error: 'Invalid signature' });
 
-  let evt;
-  try {
-    evt = JSON.parse(body);
-  } catch {
-    return res.status(400).json({ error: 'Invalid event body' });
-  }
-  const type = evt?.type ?? evt?.action;
-  if (type !== 'payment.succeeded') return res.status(200).json({ ignored: type });
-  const payment = evt.data ?? {};
-  const orderId = payment.id;
-  const customerEmail = payment.customer_email ?? payment.user?.email ?? payment.email ?? payment.billing_address?.email;
-  const email = typeof customerEmail === 'string' ? customerEmail.trim() : '';
-  const money = paymentAmount(payment);
-  if (typeof orderId !== 'string' || !/^pay_\w+$/.test(orderId) || !email || !money) {
-    return res.status(422).json({ error: 'Missing payment ID, customer email, or amount' });
+  const evt = JSON.parse(body);
+  const type = evt.type || evt.action;
+  if (!/payment\.succeeded/.test(type || '')) return res.status(200).json({ ignored: type });
+
+  const p = evt.data || {};
+  const orderId = p.id;                                   // Whop payment id = the order number the customer sees
+  const email = p.user?.email || p.email || p.billing_address?.email;
+  if (!orderId || !email) return res.status(200).json({ skipped: 'missing id or email' });
+
+  const amount = Number(p.final_amount ?? p.total ?? p.subtotal ?? 0) || null;
+  const currency = String(p.currency || 'gbp').toUpperCase();
+  const ship = p.shipping_address || p.shipping || p.address || p.billing_address || null;
+  const before = await getOrder(orderId).catch(() => null);
+  const saved = await saveOrder(orderId, {
+    email,
+    name: p.user?.name || ship?.name || null,
+    shippingAddress: ship,
+    status: 'processing',
+    amount,
+    currency,
+    planId: p.plan?.id || p.plan_id || null,
+    product: p.product?.title || p.plan?.id || null,
+    shape: p.metadata?.shape || null,
+    supplierOrder: p.metadata?.supplier_order || null,
+    metadata: p.metadata || null,
+    createdAt: p.created_at || new Date().toISOString(),
+  });
+
+  // Calmo's own order confirmation (once per order, even if Whop retries the webhook).
+  if (!before?.confirmationSentAt) {
+    const m = confirmationEmail(saved);
+    if (await sendEmail({ to: email, ...m }).catch(e => (console.error('confirm email', e), false))) {
+      await saveOrder(orderId, { confirmationSentAt: new Date().toISOString() });
+    }
   }
 
-  const ship = payment.shipping_address ?? payment.shipping ?? payment.address ?? null;
-  const planId = payment.variant_id ?? payment.plan?.id ?? payment.plan_id ?? null;
-  const kitShapes = readKitShapes(planId, payment.metadata);
-  let saved;
-  try {
-    saved = await saveOrderIfAbsent(orderId, {
-      email,
-      name: ship?.name ?? payment.user?.name ?? null,
-      shippingAddress: ship,
-      status: 'processing',
-      ...money,
-      planId,
-      ...(kitShapes && { kitShapes }),
-      product: payment.product?.title ?? payment.product_id ?? null,
-      createdAt: payment.paid_at ?? payment.created_at ?? new Date().toISOString(),
-    });
-  } catch {
-    console.error('Whop webhook could not save order in Redis');
-    return res.status(503).json({ error: 'Order storage unavailable' });
-  }
-  if (saved) console.info('Whop order saved in Redis');
-
-  // Meta deduplicates webhook retries with the Whop payment ID.
-  await sendMetaPurchase({ orderId, email, ...money, ship }).catch(error => console.error('Meta CAPI', error.message));
-  return res.status(200).json({ ok: true, saved });
+  // Purchase to Meta through the Conversions API (works even if the browser blocked the pixel).
+  await sendMetaPurchase({ orderId, email, amount, currency, ship }).catch(e => console.error('Meta CAPI', e));
+  return res.status(200).json({ ok: true });
 }
 
 const sha = v => v ? crypto.createHash('sha256').update(String(v).trim().toLowerCase()).digest('hex') : undefined;
@@ -125,7 +87,7 @@ async function sendMetaPurchase({ orderId, email, amount, currency, ship }) {
       event_time: Math.floor(Date.now() / 1000),
       event_id: String(orderId),             // same id = Meta drops duplicates
       action_source: 'website',
-      event_source_url: process.env.SITE_URL || 'https://calmo.uk/',
+      event_source_url: process.env.SITE_URL || 'https://calmo.co.uk/',
       user_data,
       custom_data: { currency, value: amount || 0, order_id: String(orderId) },
     }],
@@ -134,5 +96,5 @@ async function sendMetaPurchase({ orderId, email, amount, currency, ship }) {
   const r = await fetch(`https://graph.facebook.com/v21.0/${pixel}/events?access_token=${encodeURIComponent(token)}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
-  if (!r.ok) throw new Error('Meta CAPI returned HTTP ' + r.status);
+  if (!r.ok) console.error('Meta CAPI error', r.status, await r.text());
 }

@@ -132,6 +132,7 @@ h1{font-size:22px;letter-spacing:-.02em;margin:0 0 6px;color:var(--ink)}
       <div class="err" id="err" role="alert"></div>
       <div id="checkout-wrap">
         <h1>Checkout</h1>
+        <p class="sub">Enter your details below. Free tracked UK delivery.</p>
         <div id="whop-mount"></div>
       </div>
       <div id="done" role="status">
@@ -168,31 +169,25 @@ const IMG = '/assets/3b8bb99c39-240.webp';
 
 const q = new URLSearchParams(location.search);
 let kits = Math.min(3, Math.max(1, parseInt(q.get('kits'), 10) || 1));
-const shape = ['Square', 'Round', 'Mixed'].includes(q.get('shape')) ? q.get('shape') : 'Square';
-let squareKits = shape === 'Mixed' ? Number(q.get('squareKits')) : shape === 'Square' ? kits : 0;
-let roundKits = shape === 'Mixed' ? Number(q.get('roundKits')) : shape === 'Round' ? kits : 0;
-const upgradeShape = shape === 'Mixed' && q.get('upgradeShape') === 'Round' ? 'Round' : shape;
+// Shape chosen on the landing page: never asked again here.
+const clampN = v => Math.max(0, Math.min(3, parseInt(v, 10) || 0));
+let sq = clampN(q.get('sq')), rd = clampN(q.get('rd'));
+if (sq + rd !== kits) { const s0 = q.get('shape') === 'Round' ? 'Round' : 'Square'; sq = s0 === 'Square' ? kits : 0; rd = kits - sq; }
+const shapeOf = () => sq && rd ? 'Mixed' : (rd ? 'Round' : 'Square');
+let shape = shapeOf();
+const shapeLabel = () => sq && rd ? `${sq} Square + ${rd} Round` : shape;
 const money = n => '£' + n.toFixed(2);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 function planFor(k) { const p = PLANS[k]; return (shape === 'Round' && p.Round) ? p.Round : p.Square; }
 
-function hasValidMix() {
-  return Number.isInteger(squareKits) && Number.isInteger(roundKits)
-    && squareKits > 0 && roundKits > 0 && squareKits + roundKits === kits;
-}
-
 function summaryHTML() {
   const o = OFFERS[kits], save = o.was - o.price;
-  const validMix = shape !== 'Mixed' || hasValidMix();
-  const shapeSummary = shape === 'Mixed' && validMix
-    ? `${squareKits} Square, ${roundKits} Round`
-    : `${shape} magnets`;
-  const up = kits < 3 && validMix ? OFFERS[kits + 1] : null;
+  const up = kits < 3 ? OFFERS[kits + 1] : null;
   return `
   <div class="item">
     <div class="thumb"><img src="${IMG}" alt="Calmo DIY photo magnet kit"><b>${kits}</b></div>
-    <div><h3>Calmo™ DIY Photo Magnet Kit</h3><small>${esc(shapeSummary)} · ${o.magnets} magnets</small>
+    <div><h3>Calmo™ DIY Photo Magnet Kit</h3><small>${esc(shapeLabel())} · ${o.magnets} magnets</small>
       <span class="tag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12 12 20l-8-8V4h8l8 8Z"/><circle cx="8.5" cy="8.5" r="1.5"/></svg>${esc(o.label)}</span></div>
     <div class="price">${save > 0 ? `<s>${money(o.was)}</s>` : ''}${money(o.price)}</div>
   </div>
@@ -220,93 +215,59 @@ function renderSummary() {
   document.querySelectorAll('.js-total').forEach(el => el.textContent = money(OFFERS[kits].price));
 }
 
-let whopLoader;
-let activeCheckout;
-let checkoutVersion = 0;
-
-function loadWhopElements() {
-  if (window.WhopElements) return Promise.resolve(window.WhopElements);
-  if (!whopLoader) {
-    whopLoader = new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = 'https://cdn.whop.com/elements/amber/elements.js';
-      script.async = true;
-      script.setAttribute('data-whop-elements', '');
-      script.onload = () => {
-        if (typeof window.WhopElements === 'function') resolve(window.WhopElements);
-        else reject(new Error('Whop Elements did not initialise'));
-      };
-      script.onerror = () => reject(new Error('Whop Elements could not load'));
-      document.head.appendChild(script);
-    }).catch(error => {
-      whopLoader = null;
-      throw error;
-    });
-  }
-  return whopLoader;
-}
-
-async function mountCheckout() {
-  const version = ++checkoutVersion;
+function mountCheckout() {
   const plan = planFor(kits), box = document.getElementById('whop-mount'), err = document.getElementById('err');
-  if (shape === 'Mixed' && !hasValidMix()) {
-    err.textContent = 'Please go back to the shop to choose the shape for each kit.';
-    err.classList.add('on');
-    return;
-  }
   if (!plan) { err.textContent = 'Online orders are not open yet. Please check back soon.'; err.classList.add('on'); return; }
   err.classList.remove('on');
-  activeCheckout?.destroy();
-  activeCheckout = null;
-  box.replaceChildren();
-  try {
-    const whopElements = await loadWhopElements();
-    if (version !== checkoutVersion) return;
-    activeCheckout = whopElements().checkout.create({
-      plan,
-      metadata: { calmo_square_kits: String(squareKits), calmo_round_kits: String(roundKits) },
-      appearance: { theme: { appearance: 'light', accentColor: 'green' } },
-      returnUrl: new URL('/track', location.origin).href,
-      onComplete: completion => {
-        if (version === checkoutVersion && completion.result === 'payment') {
-          window.calmoCheckoutComplete(plan, completion.paymentId);
-        }
-      }
-    });
-    activeCheckout.create('checkout').mount('#whop-mount');
-  } catch (error) {
-    if (version !== checkoutVersion) return;
-    activeCheckout?.destroy();
-    activeCheckout = null;
-    err.textContent = 'The payment form could not load. Please refresh the page or try another browser.';
-    err.classList.add('on');
+  box.innerHTML = '';
+  const token = ++mountToken;
+  fetch('/api/checkout-config', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({kits, sq, rd})})
+    .then(r => r.ok ? r.json() : null).catch(() => null)
+    .then(cfg => { if (token === mountToken) embed(plan, cfg && cfg.id); });
+}
+let mountToken = 0;
+function embed(plan, sessionId) {
+  const box = document.getElementById('whop-mount'), err = document.getElementById('err');
+  box.innerHTML = '';
+  const el = document.createElement('div');
+  el.id = 'whop-embedded-checkout';
+  Object.assign(el.dataset, {
+    whopCheckoutPlanId: plan,
+    ...(sessionId && {whopCheckoutSession: sessionId}),
+    whopCheckoutTheme: 'light',
+    whopCheckoutThemeAccentColor: 'green',
+    whopCheckoutThemeBackgroundColor: '#ffffff',
+    whopCheckoutThemeBorderRadius: '10',
+    whopCheckoutThemeHighContrast: 'true',
+    whopCheckoutThemeButtonText: 'Complete order',
+    whopCheckoutCollectShipping: 'true',
+    whopCheckoutOnComplete: 'calmoCheckoutComplete',
+    whopCheckoutReturnUrl: location.origin + '/thank-you?kits=' + kits + '&value=' + OFFERS[kits].price.toFixed(2)
+  });
+  box.appendChild(el);
+  if (!document.querySelector('script[data-whop-loader]')) {
+    const s = document.createElement('script');
+    s.src = 'https://js.whop.com/static/checkout/loader.js';
+    s.async = true; s.dataset.whopLoader = '';
+    s.onerror = () => { err.textContent = 'The payment form could not load. Please refresh the page or try another browser.'; err.classList.add('on'); };
+    document.head.appendChild(s);
   }
 }
 
 window.calmoCheckoutComplete = (planId, receiptId) => {
-  document.getElementById('checkout-wrap').style.display = 'none';
-  document.getElementById('order-no').textContent = receiptId ? 'Order number: ' + receiptId : '';
-  document.getElementById('done').classList.add('on');
-  document.querySelectorAll('.up').forEach(el => el.remove());
   try { localStorage.removeItem('calmo_cart'); } catch (e) {}
-  window.scrollTo({top: 0, behavior: 'smooth'});
+  const u = new URLSearchParams({kits: String(kits), value: OFFERS[kits].price.toFixed(2)});
+  if (receiptId) u.set('order', receiptId);
+  location.href = '/thank-you?' + u.toString();
 };
 
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-up]');
   if (!b) return;
-  const nextKits = Number(b.dataset.up);
-  const addedKits = nextKits - kits;
-  if (upgradeShape === 'Round') roundKits += addedKits;
-  else squareKits += addedKits;
-  kits = nextKits;
-  const u = new URL(location.href);
-  u.searchParams.set('kits', kits);
-  if (shape === 'Mixed') {
-    u.searchParams.set('squareKits', squareKits);
-    u.searchParams.set('roundKits', roundKits);
-  }
-  history.replaceState(null, '', u);
+  kits = +b.dataset.up;
+  if (rd > sq) rd++; else sq++;
+  shape = shapeOf();
+  const u = new URL(location.href); u.searchParams.set('kits', kits); u.searchParams.set('sq', sq); u.searchParams.set('rd', rd); u.searchParams.set('shape', shape); history.replaceState(null, '', u);
   renderSummary(); mountCheckout();
   if (window.calmoTrack) calmoTrack('AddToCart', {currency: 'GBP', value: OFFERS[kits].price});
 });

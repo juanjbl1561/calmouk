@@ -14,11 +14,17 @@ async function carrierEvents(number) {
   const d = await r.json();
   const info = d?.data?.accepted?.[0]?.track_info;
   if (!info) return null;
-  const events = (info.tracking?.providers?.[0]?.events || []).map(e => ({
-    time: e.time_iso || e.time_utc,
-    description: e.description,
-    location: e.location,
-  }));
+  // Hide the parcel's origin: no locations, and any event outside the UK becomes a neutral line.
+  const ORIGIN = /china|chinese|shenzhen|guangzhou|guangdong|yiwu|zhejiang|shanghai|beijing|hong ?kong|dongguan|hangzhou|cainiao|yanwen|4px|yunexpress|aliexpress|departure country|origin country|export|airline|flight|customs clearance|outbound|consolidat|hub (.*)cn/i;
+  const UK = /united kingdom|\buk\b|great britain|england|scotland|wales|royal mail|parcelforce|evri|hermes|dpd|yodel|out for delivery|delivered|attempt|collect|post office|local depot/i;
+  const raw = (info.tracking?.providers || []).flatMap(p => p.events || []);
+  const seen = new Set();
+  const events = raw.map(e => {
+    const text = `${e.description || ''} ${e.location || ''}`;
+    const local = UK.test(text) && !ORIGIN.test(text);
+    const description = local ? String(e.description || '') : 'Your parcel is on its way to our UK delivery partner';
+    return { time: e.time_iso || e.time_utc, description };
+  }).filter(e => { const k = e.description; if (!e.description || (seen.has(k) && !/delivered|out for delivery/i.test(k))) return false; seen.add(k); return true; });
   const map = { Delivered: 'delivered', OutForDelivery: 'out_for_delivery', InTransit: 'in_transit', Exception: 'exception', DeliveryFailure: 'exception' };
   return { status: map[info.latest_status?.status] || 'shipped', events };
 }

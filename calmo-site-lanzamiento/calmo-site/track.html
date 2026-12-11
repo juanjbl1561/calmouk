@@ -38,14 +38,14 @@ li small{display:block;color:var(--muted)}
 <main>
 <a class="back" href="/">← Back to the shop</a>
 <h1>Track your order</h1>
-<p class="sub">Enter your order number and the email you used at checkout.</p>
+<p class="sub">Enter your order number and the email you used at checkout. Your order number starts with <b>pay_</b> and is in your receipt email.</p>
 <form id="f" novalidate>
-<label>Order number<input name="order" required autocomplete="off" placeholder="e.g. CALMO-1042"></label>
+<label>Order number<input name="order" required autocomplete="off" placeholder="e.g. pay_kGzPtnO1G0HqqE"></label>
 <label>Email<input name="email" type="email" required autocomplete="email" placeholder="you@example.com"></label>
 <button id="b" type="submit">Track order</button>
 </form>
 <div id="out" aria-live="polite"></div>
-<p class="help">Need a hand? Email <a href="mailto:contact@calmo.uk">contact@calmo.uk</a> · Mon – Sun, 9am to 5pm</p>
+<p class="help">Need a hand? Email <a href="mailto:contact@calmo.co.uk">contact@calmo.co.uk</a> · Mon – Sun, 9am to 5pm</p>
 </main>
 <script>
 const f=document.getElementById('f'),out=document.getElementById('out'),b=document.getElementById('b');
@@ -60,11 +60,12 @@ f.onsubmit=async e=>{
     const r=await fetch('/api/track',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({order,email})});
     const d=await r.json();
     if(!r.ok)throw new Error(d.error||'We couldn’t find that order.');
-    const ev=(d.events||[]).map(x=>`<li>${esc(x.description)}<small>${esc(x.location||'')} ${esc(x.time?new Date(x.time).toLocaleString('en-GB'):'')}</small></li>`).join('');
+    const ev=(d.events||[]).map(x=>`<li>${esc(x.description)}<small>${esc(x.time?new Date(x.time).toLocaleString('en-GB'):'')}</small></li>`).join('');
     out.innerHTML=`<div class="msg"><p class="status">${esc(LABEL[d.status]||d.status)}</p><p class="meta">Order ${esc(d.order)}${d.carrier?' · '+esc(d.carrier):''}${d.trackingNumber?' · '+esc(d.trackingNumber):''}</p>${d.trackingNumber?'':'<p>Your kit is being prepared. You’ll get your tracking number by email as soon as it ships.</p>'}${ev?'<ol>'+ev+'</ol>':''}</div>`;
   }catch(err){out.innerHTML=`<div class="msg err">${esc(err.message)}</div>`;}
   finally{b.disabled=false;b.textContent='Track order';}
 };
+{const q=new URLSearchParams(location.search);if(q.get('order'))f.order.value=q.get('order').slice(0,64);if(q.get('email'))f.email.value=q.get('email').slice(0,120);}
 </script>
 </body>
 </html>
