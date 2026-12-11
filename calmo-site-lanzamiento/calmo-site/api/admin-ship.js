@@ -3,6 +3,7 @@
 // Body:    { "order": "pay_XXXX", "trackingNumber": "AB123456789GB", "carrier": "Royal Mail" }
 import { getOrder, saveOrder } from '../lib/store.js';
 import { sendEmail, shippedEmail } from '../lib/email.js';
+import { sendConfirmation, sendDelivered } from '../lib/order-email.js';
 import { registerTracking, trackingNumber as normaliseTracking } from '../lib/tracking.js';
 
 export default async function handler(req, res) {
@@ -10,10 +11,16 @@ export default async function handler(req, res) {
   const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   if (!process.env.ADMIN_TOKEN || token !== process.env.ADMIN_TOKEN) return res.status(401).json({ error: 'Unauthorized' });
 
-  const { order, trackingNumber, carrier, status } = req.body || {};
+  const { order, trackingNumber, carrier, status, force } = req.body || {};
   if (!order) return res.status(400).json({ error: 'order is required' });
   const before = await getOrder(order);
   if (!before) return res.status(404).json({ error: 'Order not found' });
+
+  if (force === true) {
+    if (!await sendConfirmation(before.order, { force: true }).catch(() => false))
+      return res.status(502).json({ error: 'Confirmation email not sent' });
+    return res.status(200).json({ ...(await getOrder(before.order)), confirmationResent: true });
+  }
 
   const number = normaliseTracking(trackingNumber);
   if (trackingNumber && !number) return res.status(400).json({ error: 'Invalid tracking number' });
@@ -38,6 +45,10 @@ export default async function handler(req, res) {
       idempotencyKey: 'calmo-shipped/' + saved.order + '/' + number,
     }).catch(() => false);
     if (emailed) saved = await saveOrder(order, { shippedEmailAt: new Date().toISOString(), shippedEmailTrackingNumber: number });
+  }
+  if (status === 'delivered' && saved.trackingNumber) {
+    await sendDelivered(saved.order).catch(() => false);
+    saved = await getOrder(saved.order);
   }
   return res.status(200).json({ ...saved, emailed, trackingRegistered });
 }

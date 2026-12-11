@@ -280,7 +280,7 @@ function thankYou(paymentId, redirect) {
   try { localStorage.removeItem('calmo_cart'); } catch (e) {}
   const u = new URL(redirect || '/thank-you?kits=' + kits, location.origin);
   if (paymentId) u.searchParams.set('order', paymentId);
-  location.assign(u.pathname + u.search);
+  location.assign(u.href);
 }
 function unavailable(box) {
   box.innerHTML = '<div class="pay"><p>We couldn’t start your secure checkout. Your kit selection is saved.</p><button class="pay-btn" type="button">Try again</button></div>';
@@ -309,7 +309,7 @@ async function mountCheckout() {
   try {
     current = window.WhopElements().checkout.create({
       checkoutConfiguration: cfg.id,
-      returnUrl: location.origin + cfg.redirect,
+      returnUrl: cfg.redirect,
       onComplete(result) {
         if (token === mountToken && result?.result === 'payment' && /^pay_[A-Za-z0-9]+$/.test(result.paymentId)) {
           thankYou(result.paymentId, cfg.redirect);

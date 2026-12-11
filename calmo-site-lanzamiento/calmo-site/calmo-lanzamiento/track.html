@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Track Your Order | Calmo</title>
+<meta name="referrer" content="no-referrer"><title>Track Your Order | Calmo</title>
 
 <style>
 :root{--cream:#f7f3eb;--green:#173f35;--green2:#457b62;--ink:#252a26;--muted:#656a64;--line:#e2ddd2}
@@ -31,6 +31,12 @@ li small{display:block;color:var(--muted)}
 .help{margin-top:26px;font-size:13px;color:var(--muted);text-align:center}
 .help a,.back{color:var(--green)}
 .back{display:inline-block;margin-bottom:18px;font-size:14px}
+.progress{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:18px 0;padding:0;list-style:none;border:0}
+.progress li{position:relative;padding:15px 3px 0;text-align:center;font-size:clamp(10px,2.8vw,13px);border-top:3px solid #d9dfdc;color:#585f5a;margin:0}
+.progress li:before{left:50%;top:-6px;transform:translateX(-50%);background:#d9dfdc}
+.progress li.done{border-color:var(--green);color:var(--green)}.progress li.done:before{background:var(--green)}
+.progress small{display:block;font-size:11px}.parcel{display:flex;gap:10px;justify-content:space-between;align-items:center;background:#f7f3eb;padding:10px 12px;border-radius:9px;overflow-wrap:anywhere}
+.parcel button{padding:8px 12px;font-size:13px;flex:none;text-transform:none}
 </style>
 <link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png?v=2"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=2"></head>
 <body>
@@ -45,27 +51,55 @@ li small{display:block;color:var(--muted)}
 <button id="b" type="submit">Track order</button>
 </form>
 <div id="out" aria-live="polite"></div>
-<p class="help">Need a hand? Email <a href="mailto:contact@calmo.co.uk">contact@calmo.co.uk</a> · Mon – Sun, 9am to 5pm</p>
+<p class="help">Need a hand? Email <a href="mailto:contact@calmo.co.uk">contact@calmo.co.uk</a> · We reply within 24 hours.</p>
 </main>
 <script>
 const f=document.getElementById('f'),out=document.getElementById('out'),b=document.getElementById('b');
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const LABEL={pending:'Order received',processing:'Preparing your kit',shipped:'On its way',in_transit:'On its way',out_for_delivery:'Out for delivery',delivered:'Delivered',exception:'Delivery issue — we’re on it'};
-f.onsubmit=async e=>{
-  e.preventDefault();
+const LABEL={pending:'Confirmed',processing:'Preparing',shipped:'On its way',in_transit:'On its way',out_for_delivery:'Out for delivery',delivered:'Delivered',exception:'Delivery issue — please contact us'};
+const STEPS=[['confirmed','Confirmed'],['preparing','Preparing'],['shipped','On its way'],['delivered','Delivered']];
+function formatDate(value) {
+  if(!value)return '';
+  const date=new Date(value);
+  return Number.isNaN(date.valueOf())?'':date.toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'Europe/London'});
+}
+async function showOrder(token){
   const order=f.order.value.trim(),email=f.email.value.trim();
-  if(!order||!/^\S+@\S+\.\S+$/.test(email)){out.innerHTML='<div class="msg err">Please enter your order number and a valid email.</div>';return;}
+  if(!order||(!token&&!/^\S+@\S+\.\S+$/.test(email))){out.innerHTML='<div class="msg err">Please enter your order number and a valid email.</div>';return;}
   b.disabled=true;b.textContent='Checking…';out.innerHTML='';
   try{
-    const r=await fetch('/api/track',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({order,email})});
+    const r=await fetch('/api/track',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(token?{order,t:token}:{order,email})});
     const d=await r.json();
     if(!r.ok)throw new Error(d.error||'We couldn’t find that order.');
-    const ev=(d.events||[]).map(x=>`<li>${esc(x.description)}<small>${esc(x.time?new Date(x.time).toLocaleString('en-GB'):'')}</small></li>`).join('');
-    out.innerHTML=`<div class="msg"><p class="status">${esc(LABEL[d.status]||d.status)}</p><p class="meta">Order ${esc(d.order)}${d.carrier?' · '+esc(d.carrier):''}${d.trackingNumber?' · '+esc(d.trackingNumber):''}</p>${d.trackingNumber?'':'<p>Your kit is being prepared. You’ll get your tracking number by email as soon as it ships.</p>'}${ev?'<ol>'+ev+'</ol>':''}</div>`;
+    if(token)f.hidden=true;
+    const stage=d.status==='delivered'?3:d.trackingNumber?2:d.status==='processing'?1:0;
+    const steps=STEPS.map(([key,label],index)=>{
+      const date=formatDate(d.dates?.[key]);
+      return '<li class="'+(index<=stage?'done':'')+'">'+label+(date?'<small>'+esc(date)+'</small>':'')+'</li>';
+    }).join('');
+    const number=d.trackingNumber;
+    out.innerHTML='<div class="msg"><p class="status">'+esc(LABEL[d.status]||LABEL.pending)+'</p><p class="meta">Order '+esc(d.order)+'</p>'+
+      '<ol class="progress" aria-label="Order progress">'+steps+'</ol>'+
+      (number?'<p class="parcel"><span><small>Tracking number</small><br><b>'+esc(number)+'</b></span><button type="button" id="copy-number">Copy</button></p>':'<p>We’ll email you as soon as your kit ships.</p>')+
+      (number&&!d.hasCarrierEvents?'<p>Tracking updates will appear when the carrier scans your parcel.</p>':'')+
+      (d.lastMile?'<p><a href="'+esc(d.lastMile.url)+'" target="_blank" rel="noopener noreferrer">Track with '+esc(d.lastMile.carrier)+'</a></p>':'')+'</div>';
+    const copy=document.getElementById('copy-number');
+    copy?.addEventListener('click',async()=>{
+      try{await navigator.clipboard.writeText(number);copy.textContent='Copied';}
+      catch{copy.textContent='Select the number to copy';}
+    });
   }catch(err){out.innerHTML=`<div class="msg err">${esc(err.message)}</div>`;}
   finally{b.disabled=false;b.textContent='Track order';}
-};
-{const q=new URLSearchParams(location.search);if(q.get('order'))f.order.value=q.get('order').slice(0,64);if(q.get('email'))f.email.value=q.get('email').slice(0,120);}
+}
+f.addEventListener('submit',event=>{event.preventDefault();showOrder();});
+const request=new URLSearchParams(location.search);
+f.order.value=(request.get('order')||'').slice(0,64);
+const token=request.get('t');
+if(request.has('email')) {
+  request.delete('email');
+  history.replaceState(null,'',location.pathname+(request.size?'?'+request:''));
+}
+if(f.order.value&&token)showOrder(token);
 </script>
 </body>
 </html>

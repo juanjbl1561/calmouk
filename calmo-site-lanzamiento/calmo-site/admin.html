@@ -67,7 +67,13 @@ function show(o){
   <dt>Order</dt><dd>${esc(o.order)}</dd><dt>Customer</dt><dd>${esc(o.name||'')} · ${esc(o.email)}</dd>
   <dt>Paid</dt><dd>${o.amount!=null?esc(o.amount)+' '+esc(o.currency||''):'-'}</dd><dt>Ship to</dt><dd>${addr}</dd>
   <dt>Status</dt><dd>${esc(o.status)}${o.trackingNumber?' · '+esc(o.trackingNumber):''}</dd>
-  <dt>Emails</dt><dd>${o.confirmationSentAt?'Confirmation sent':'No confirmation sent'}${o.shippedEmailAt?' · Shipping email sent':''}</dd></dl></div>`;
+  <dt>Emails</dt><dd>${o.confirmationSentAt?'Confirmation sent':'No confirmation sent'}${o.shippedEmailAt?' · Shipping email sent':''}${o.deliveredEmailAt?' · Delivered email sent':''}</dd></dl><button type="button" id="resend-confirmation">Resend confirmation</button><p id="resend-result" aria-live="polite"></p></div>`;
+  $('#resend-confirmation').onclick=async event=>{
+    const button=event.currentTarget,result=$('#resend-result');button.disabled=true;
+    try{await call({order:o.order,force:true});result.textContent='Confirmation sent.';}
+    catch(error){result.textContent=error.message;}
+    finally{button.disabled=false;}
+  };
   s.hidden=false;s.tn.value=o.trackingNumber||'';s.carrier.value=o.carrier||'';
 }
 f.onsubmit=async e=>{e.preventDefault();$('#out2').innerHTML='';

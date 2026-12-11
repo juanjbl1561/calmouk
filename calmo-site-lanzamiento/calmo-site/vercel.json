@@ -9,7 +9,33 @@
   "headers": [
     {
       "source": "/assets/(.*)",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/track",
+      "headers": [
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        }
+      ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/calmo-lanzamiento",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/calmo-lanzamiento/:path*",
+      "destination": "/:path*",
+      "permanent": true
     }
   ]
 }

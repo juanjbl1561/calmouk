@@ -3,7 +3,8 @@
 // Copy the webhook secret into Vercel as WHOP_WEBHOOK_SECRET.
 import crypto from 'node:crypto';
 import { saveOrder, getOrder } from '../lib/store.js';
-import { sendEmail, confirmationEmail } from '../lib/email.js';
+import { sendConfirmation } from '../lib/order-email.js';
+import { SITE_URL } from '../lib/site.js';
 
 export const config = { api: { bodyParser: false } };
 
@@ -88,13 +89,11 @@ export default async function handler(req, res) {
     createdAt: before?.createdAt || p.created_at || new Date().toISOString(),
   });
 
-  // Calmo's own order confirmation (once per order, even if Whop retries the webhook).
-  if (!before?.confirmationSentAt) {
-    const m = confirmationEmail(saved);
-    if (await sendEmail({ to: saved.email, ...m, idempotencyKey: 'calmo-confirmation/' + orderId.toLowerCase() }).catch(e => (console.error('confirm email', e), false))) {
-      await saveOrder(orderId, { confirmationSentAt: new Date().toISOString() });
-    }
-  }
+  const force = process.env.CALMO_CONFIRMATION_RESEND_ORDER === orderId;
+  const emailed = await sendConfirmation(orderId, { force, replay: force }).catch(error => {
+    console.error('Confirmation email error', error.name);
+    return false;
+  });
 
   // Purchase to Meta through the Conversions API (works even if the browser blocked the pixel).
   if (amount > 0 && currency === 'GBP' && !saved.metaPurchaseSentAt) {
@@ -102,6 +101,7 @@ export default async function handler(req, res) {
       .catch(() => false);
     if (sent) await saveOrder(orderId, { metaPurchaseSentAt: new Date().toISOString() });
   }
+  if (!emailed) return res.status(502).json({ error: 'Confirmation email not sent' });
   return res.status(200).json({ ok: true });
 }
 
@@ -123,7 +123,7 @@ async function sendMetaPurchase({ orderId, email, amount, currency, ship }) {
       event_time: Math.floor(Date.now() / 1000),
       event_id: String(orderId),             // same id = Meta drops duplicates
       action_source: 'website',
-      event_source_url: process.env.SITE_URL || 'https://calmo.co.uk/',
+      event_source_url: SITE_URL,
       user_data,
       custom_data: { currency, value: amount, order_id: String(orderId) },
     }],

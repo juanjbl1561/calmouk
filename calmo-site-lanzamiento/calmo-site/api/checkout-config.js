@@ -4,6 +4,7 @@
 // Needs WHOP_API_KEY in Vercel (Whop → Developer → API keys, permission checkout_configuration:create).
 
 import { randomBytes } from 'node:crypto';
+import { SITE_URL } from '../lib/site.js';
 
 // Keep in sync with PLANS in checkout.html and index.html.
 const PLANS = { 1: 'plan_BlXaixqwOxAXk', 2: 'plan_xGEihqlPI0FvR', 3: 'plan_Ghd9r1yZ7FAFJ' };
@@ -41,11 +42,10 @@ export default async function handler(req, res) {
     supplier_order: supplier,
   };
 
-  const site = 'https://calmo.co.uk';
   const r = await fetch('https://api.whop.com/api/v1/checkout_configurations', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'Api-Version-Date': '2026-12-09-3' },
-    body: JSON.stringify({ mode: 'payment', account_id: 'biz_IIncuDJF5cILly', variant_id: PLANS[kits], metadata, redirect_url: site + redirect }),
+    body: JSON.stringify({ mode: 'payment', account_id: 'biz_IIncuDJF5cILly', variant_id: PLANS[kits], metadata, redirect_url: SITE_URL + redirect }),
   });
   if (!r.ok) {
     console.error('Whop checkout_configurations', r.status);
@@ -54,5 +54,5 @@ export default async function handler(req, res) {
   const d = await r.json();
   if (!d.id) return res.status(502).json({ error: 'Whop did not return a checkout session' });
   const url = d.purchase_url ? new URL(d.purchase_url, 'https://whop.com').toString() : null;
-  return res.status(200).json({ id: d.id, url, redirect });
+  return res.status(200).json({ id: d.id, url, redirect: SITE_URL + redirect });
 }

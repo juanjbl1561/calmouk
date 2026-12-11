@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Track Your Order | Calmo</title>
+<meta name="referrer" content="no-referrer"><title>Track Your Order | Calmo</title>
 
 <style>
 :root{--cream:#f7f3eb;--green:#173f35;--green2:#457b62;--ink:#252a26;--muted:#656a64;--line:#e2ddd2}
@@ -51,7 +51,7 @@ li small{display:block;color:var(--muted)}
 <button id="b" type="submit">Track order</button>
 </form>
 <div id="out" aria-live="polite"></div>
-<p class="help">Need a hand? Email <a href="mailto:contact@calmo.co.uk">contact@calmo.co.uk</a> · Mon – Sun, 9am to 5pm</p>
+<p class="help">Need a hand? Email <a href="mailto:contact@calmo.co.uk">contact@calmo.co.uk</a> · We reply within 24 hours.</p>
 </main>
 <script>
 const f=document.getElementById('f'),out=document.getElementById('out'),b=document.getElementById('b');
@@ -63,14 +63,15 @@ function formatDate(value) {
   const date=new Date(value);
   return Number.isNaN(date.valueOf())?'':date.toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'Europe/London'});
 }
-async function showOrder(){
+async function showOrder(token){
   const order=f.order.value.trim(),email=f.email.value.trim();
-  if(!order||!/^\S+@\S+\.\S+$/.test(email)){out.innerHTML='<div class="msg err">Please enter your order number and a valid email.</div>';return;}
+  if(!order||(!token&&!/^\S+@\S+\.\S+$/.test(email))){out.innerHTML='<div class="msg err">Please enter your order number and a valid email.</div>';return;}
   b.disabled=true;b.textContent='Checking…';out.innerHTML='';
   try{
-    const r=await fetch('/api/track',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({order,email})});
+    const r=await fetch('/api/track',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(token?{order,t:token}:{order,email})});
     const d=await r.json();
     if(!r.ok)throw new Error(d.error||'We couldn’t find that order.');
+    if(token)f.hidden=true;
     const stage=d.status==='delivered'?3:d.trackingNumber?2:d.status==='processing'?1:0;
     const steps=STEPS.map(([key,label],index)=>{
       const date=formatDate(d.dates?.[key]);
@@ -93,8 +94,12 @@ async function showOrder(){
 f.addEventListener('submit',event=>{event.preventDefault();showOrder();});
 const request=new URLSearchParams(location.search);
 f.order.value=(request.get('order')||'').slice(0,64);
-f.email.value=(request.get('email')||'').slice(0,120);
-if(f.order.value&&f.email.value)showOrder();
+const token=request.get('t');
+if(request.has('email')) {
+  request.delete('email');
+  history.replaceState(null,'',location.pathname+(request.size?'?'+request:''));
+}
+if(f.order.value&&token)showOrder(token);
 </script>
 </body>
 </html>

@@ -1,18 +1,28 @@
 // POST /api/track { order, email }: authenticated lookup with only Calmo statuses and dates.
-import { getOrder, getParcelCache, saveParcelCache } from '../lib/store.js';
+import { getOrder, getParcelCache, saveParcelCache, saveOrder } from '../lib/store.js';
 import { parcelStatus, trackingNumber } from '../lib/tracking.js';
+
+import { isTrackingTokenValid } from '../lib/track-link.js';
+import { sendDelivered } from '../lib/order-email.js';
 
 const STATES = ['pending','processing','shipped','in_transit','out_for_delivery','delivered','exception'];
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-  const { order, email } = req.body || {};
-  if (typeof order !== 'string' || !order.trim() || typeof email !== 'string' || !email.trim()) return res.status(400).json({ error: 'Please enter your order number and email.' });
+  const { order, email, t } = req.body || {};
+  if (typeof order !== 'string' || !order.trim()) return res.status(400).json({ error: 'Please enter your order number.' });
+  const orderId = order.trim();
+  const hasToken = isTrackingTokenValid(orderId, t);
+  const buyerEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  if (!hasToken && !buyerEmail) {
+    if (t) return res.status(404).json({ error: 'This tracking link is invalid. Enter your order number and email below.' });
+    return res.status(400).json({ error: 'Please enter your order number and email.' });
+  }
   res.setHeader('Cache-Control', 'private, no-store');
 
   try {
-    const o = await getOrder(order);
-    if (!o || String(o.email).toLowerCase() !== String(email).trim().toLowerCase()) {
+    const o = await getOrder(orderId);
+    if (!o || (!hasToken && String(o.email).toLowerCase() !== buyerEmail)) {
       return res.status(404).json({ error: 'We couldn’t find an order with those details. Please check your confirmation email.' });
     }
     const number = trackingNumber(o.trackingNumber);
@@ -27,6 +37,12 @@ export default async function handler(req, res) {
     }
     const parcel = live?.parcel;
     const status = STATES.includes(o.status) ? o.status : 'processing';
+    if (number && (status === 'delivered' || parcel?.status === 'delivered') && !o.deliveredEmailAt) {
+      try {
+        if (status !== 'delivered') await saveOrder(o.order, { status: 'delivered', deliveredAt: parcel?.dates?.delivered || null });
+        await sendDelivered(o.order);
+      } catch (error) { console.error('Delivered email error', error.name); }
+    }
     return res.status(200).json({
       order: o.order,
       status: status === 'delivered' ? status : parcel?.status || status,
