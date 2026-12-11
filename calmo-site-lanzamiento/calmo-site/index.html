@@ -89,24 +89,6 @@ if(!plan){msg.textContent='Online orders are not open yet. Please check back soo
 if(window.calmoTrack)calmoTrack('InitiateCheckout',{currency:'GBP',value:PRICES[kits],num_items:kits});
 const sq=cart.filter(l=>l.shape==='Square').reduce((s,l)=>s+offers[l.pack-1].kits*l.qty,0);const rd=kits-sq;location.href='/checkout?kits='+kits+'&shape='+encodeURIComponent(shp)+'&sq='+sq+'&rd='+rd;
 };
-function loadWhop(){if(document.querySelector('script[data-whop-loader]'))return;const sc=document.createElement('script');sc.src='https://js.whop.com/static/checkout/loader.js';sc.async=true;sc.dataset.whopLoader='';document.head.appendChild(sc)}
-function openWhopCheckout(plan,info){
-const dlg=$('#whop-dialog'),box=$('#whop-mount');
-const pk=cart.length===1?offers[cart[0].pack-1]:null;const nm=`Calmo DIY Kit × ${info.kits}`;$('#co-name').textContent=nm;$('#co-detail').textContent=`${info.shape} magnets${pk?` · ${pk.count*cart[0].qty} magnets`:''}`;$('#co-price').textContent='£'+info.total.toFixed(2);$('#co-total').textContent='£'+info.total.toFixed(2);$('#co-mini-name').textContent=nm;$('#co-mini-total').textContent='£'+info.total.toFixed(2);const gifts=[...new Set(cart.flatMap(l=>offers[l.pack-1].gifts))];$('#co-gifts').innerHTML=gifts.map(g=>`<span>🎁 ${g}</span>`).join('');
-$('#whop-done').hidden=true;box.hidden=false;box.innerHTML='';
-const el=document.createElement('div');el.id='whop-embedded-checkout';
-Object.assign(el.dataset,{whopCheckoutPlanId:plan,whopCheckoutTheme:'light',whopCheckoutThemeAccentColor:'green',whopCheckoutThemeBackgroundColor:'#ffffff',whopCheckoutThemeBorderRadius:'10',whopCheckoutThemeHighContrast:'true',whopCheckoutThemeButtonText:'Complete order',whopCheckoutCollectShipping:'true',whopCheckoutOnComplete:'calmoCheckoutComplete',whopCheckoutReturnUrl:location.origin+'/thank-you'});
-box.appendChild(el);loadWhop();
-if($('#cart').open)$('#cart').close();
-dlg.showModal();
-}
-window.calmoCheckoutComplete=(planId,receiptId)=>{
-$('#whop-mount').hidden=true;$('#whop-mount').innerHTML='';
-$('#whop-order').textContent=receiptId?`Order number: ${receiptId}`:'';
-$('#whop-done').hidden=false;
-cart.length=0;renderCart();
-};
-$('#whop-close').onclick=()=>$('#whop-dialog').close();
 for(const d of document.querySelectorAll('dialog'))d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()}});
 // A real common campaign deadline can be set after merchant approval, ISO timestamp including timezone. Never reset per visitor.
 const campaignEnd='2026-12-25T00:00:00Z'; // Set a confirmed UK campaign deadline (ISO 8601 with time zone).
@@ -312,26 +294,6 @@ body{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px));}
 @media(max-width:350px){.sticky .buybar-thumb{width:38px;height:38px;}.sticky .buybar-inner{padding-inline:9px;gap:7px;}.sticky .sticky-info b{font-size:10px;}}
 @media(prefers-reduced-motion:reduce){.sticky #sticky-add{transition:none;}}
 </style><style>.rating-row{display:flex;align-items:center;gap:8px;margin:6px 0 2px;font-size:14px;color:#252a26}.rating-row a{color:inherit;text-decoration:underline;text-underline-offset:2px}.rating-stars{display:inline-flex;gap:1px}.rating-stars svg{width:18px;height:18px}.rating-copy{margin:0 0 10px;font-size:13px;color:#457b62;font-weight:700}.gift-value{display:block;margin-top:3px;font-size:11px;font-weight:700;color:#942e38}</style><style>.footer-legal{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px}.footer-legal a{color:inherit;opacity:.8}</style><style>.offer .big{display:block;font-size:15px;line-height:1.1;letter-spacing:-.01em}.offer{text-align:center}</style><meta property="og:type" content="product"/><meta property="og:title" content="Calmo | DIY Photo Magnet Kit"/><meta property="og:description" content="Turn your favourite photos and drawings into keepsake magnets. Free UK delivery."/><meta property="og:image" content="https://calmo.co.uk/assets/og-image.jpg"/><meta property="og:url" content="https://calmo.co.uk/"/><meta name="twitter:card" content="summary_large_image"/><meta name="description" content="Turn your favourite photos and drawings into keepsake magnets with the Calmo DIY Photo Magnet Kit. Free UK delivery, 90-day guarantee."/><link rel="preconnect" href="https://cdn.whop.com"><style>
-#whop-dialog{width:min(980px,96vw);max-height:94vh;border:0;border-radius:16px;padding:0;background:var(--cream);color:var(--ink);overflow:hidden}
-#whop-dialog[open]{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
-#whop-dialog::backdrop{background:rgba(23,63,53,.6)}
-.co-side{background:#fff;color:var(--ink);border-right:1px solid var(--line);padding:28px 28px 24px;display:flex;flex-direction:column;gap:18px;overflow:auto}
-.co-logo{align-self:flex-start}.co-logo img{height:44px;width:auto}
-.co-side h2{font-size:15px;letter-spacing:0;font-weight:600;color:var(--muted)}
-.co-item{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--cream);border-radius:12px;padding:10px}
-.co-item img{width:72px;height:72px;object-fit:cover;border-radius:9px;background:#e8dccc}
-.co-item b{display:block;font-size:15px}.co-item small{display:block;font-size:13px;opacity:.75}
-.co-gifts{display:flex;flex-wrap:wrap;gap:6px}.co-gifts span{background:#e8f0ec;color:var(--green);border-radius:99px;font-size:12px;font-weight:700;padding:4px 10px}
-.co-total{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding-top:14px;font-size:15px}.co-total b{color:var(--green);font-size:26px;letter-spacing:-.03em}
-.co-trust{list-style:none;margin:auto 0 0;padding:0;display:grid;gap:8px;font-size:13px;color:var(--muted)}.co-trust li{display:flex;gap:8px;align-items:center}.co-trust li::before{content:"✓";display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--green);color:#fff;font-size:12px;font-weight:700;flex:none}
-.co-main{display:flex;flex-direction:column;min-height:0;overflow:auto;background:#fff}
-.whop-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 22px 10px}
-.whop-head strong{font-size:20px;color:var(--green);letter-spacing:-.03em}.whop-head small{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
-#whop-close{border:0;background:var(--cream);border-radius:50%;font-size:24px;width:44px;height:44px;line-height:1;color:var(--green);flex:none}
-#whop-mount{padding:0 14px 18px;min-height:520px}
-#whop-done{padding:48px 28px;text-align:center}#whop-done h2{color:var(--green);margin-bottom:10px}#whop-done a{display:inline-block;margin-top:18px;background:var(--green);color:#fff;border-radius:99px;padding:12px 24px;font-weight:700}
-@media(max-width:760px){#whop-dialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0}#whop-dialog[open]{display:flex;flex-direction:column;overflow:auto}.co-main{overflow:visible;order:1}.co-side{order:2;padding:20px;overflow:visible;border-right:0;border-top:1px solid var(--line)}.co-logo img{height:34px}.whop-head{position:sticky;top:0;background:#fff;z-index:2;border-bottom:1px solid var(--line);padding:12px 16px}#whop-mount{padding:4px 8px 12px}.co-mini{display:flex!important}}
-.co-mini{display:none;justify-content:space-between;align-items:center;gap:10px;margin:0 16px 4px;padding:10px 12px;border-radius:10px;background:var(--cream);font-size:14px}.co-mini b{color:var(--green)}
 </style><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png?v=2"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=2"><style>.benefits-ic{gap:10px;margin:14px 0 18px}.benefits-ic li{display:flex;align-items:center;gap:12px;font-size:15px;letter-spacing:.01em;color:var(--ink)}.benefits-ic li:before{content:none}.benefits-ic .b-ic{flex:none;width:24px;height:24px;color:var(--green)}.benefits-ic .b-ic svg{width:24px;height:24px;display:block}@media(max-width:650px){.benefits-ic li{font-size:14px;gap:10px}}</style></head><body>
 <div class="promo"><img alt="" class="santa" src="/assets/bb3ea6bed8.webp"/><div class="promo-copy"><strong><span>OUR BIGGEST</span> CHRISTMAS DEALS</strong><small>2nd kit 50% OFF · Buy 2, get 3rd FREE + <b>Mystery Gifts</b></small></div><div aria-label="Time remaining on the Christmas offer" class="timer" hidden=""><div><b>--</b><small>DAYS</small></div><div><b>--</b><small>HRS</small></div><div><b>--</b><small>MIN</small></div><div><b>--</b><small>SEC</small></div></div></div>
 <header class="header wrap"><details class="mobile-menu"><summary aria-label="Open navigation"><svg fill="none" stroke="currentColor" stroke-width="1.7" viewbox="0 0 24 24"><path d="M2 5h20M2 12h20M2 19h20"></path></svg></summary><nav><a href="#offers">Shop the Kit</a><a href="/track">Track Your Order</a><a href="#faq">FAQ</a></nav></details><nav aria-label="Main navigation" class="desktop-nav"><a href="#offers">Shop the Kit</a><a href="/track">Track Your Order</a><a href="#faq">FAQ</a></nav><a aria-label="Calmo" class="logo" href="#top"><img alt="Calmo" height="446" src="/assets/ce53031fe1-480.webp" width="1024"/></a><div class="header-actions"><button aria-label="Search" class="search-trigger"><svg fill="none" stroke="currentColor" stroke-width="1.7" viewbox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"></circle><path d="m16 16 6 6"></path></svg></button><button aria-label="Open shopping bag" class="cart-trigger"><svg fill="none" stroke="currentColor" stroke-width="1.7" viewbox="0 0 24 24"><path d="M4 7h16l1.5 15h-19zM8 9V5a4 4 0 0 1 8 0v4"></path></svg><span id="cart-count">0</span></button></div></header>
@@ -354,76 +316,6 @@ var c=get(),b=document.getElementById('cc');if(c==='yes')load();else if(!c)b.hid
 document.getElementById('cc-yes').onclick=function(){set('yes');b.hidden=true;load()};
 document.getElementById('cc-no').onclick=function(){set('no');b.hidden=true};
 ['add','sticky-add'].forEach(function(id){var el=document.getElementById(id);if(el)el.addEventListener('click',function(){calmoTrack('AddToCart',{currency:'GBP'})})});
-})();
-</script>
-<dialog id="whop-dialog" aria-label="Secure checkout"><aside class="co-side"><div class="co-logo"><img src="/assets/ce53031fe1-480.webp" alt="Calmo" width="1024" height="446"></div><h2>Your order</h2><div class="co-item"><img src="/assets/3b8bb99c39-240.webp" alt="Calmo DIY photo magnet kit"><div><b id="co-name"></b><small id="co-detail"></small></div><b id="co-price"></b></div><div class="co-gifts" id="co-gifts"></div><div class="co-total"><span>Total (GBP)</span><b id="co-total"></b></div><ul class="co-trust"><li>Free UK delivery</li><li>90-day Calmo Promise</li><li>Encrypted, secure payment</li></ul></aside><div class="co-main"><div class="whop-head"><div><strong>Checkout</strong><small><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Secure payment</small></div><button id="whop-close" aria-label="Close checkout">×</button></div><div class="co-mini"><span id="co-mini-name"></span><b id="co-mini-total"></b></div><div id="whop-mount"></div><div id="whop-done" hidden><h2>Thank you for your order!</h2><p>We've emailed your receipt. Your Calmo kit will be on its way soon.</p><p id="whop-order"></p><a href="/track">Track your order</a></div></div></dialog><script>(function(){var n=document.getElementById('xmas-note');if(n&&Date.now()<Date.parse('2026-12-11T23:59:00Z'))n.textContent='🎄 Order by 11 Dec for the best chance of Christmas delivery · Delivery in 5–7 working days';})();</script><style>#whop-pay{min-height:480px}.pay-loading{padding:60px 10px;text-align:center;color:var(--muted);font-size:14px}.pay-fallback{padding:24px 8px;text-align:center}.pay-fallback a{display:inline-block;background:var(--green);color:#fff;border-radius:10px;padding:15px 26px;font-weight:800;text-decoration:none}.pay-fallback p{color:var(--muted);font-size:13px;margin:12px 0 0}</style>
-<script>
-(function(){
-  // Pay on the landing page: cart "Checkout" opens this dialog with Whop Elements inside.
-  var PLANS={1:'plan_BlXaixqwOxAXk',2:'plan_xGEihqlPI0FvR',3:'plan_Ghd9r1yZ7FAFJ'};
-  var PRICES={1:26.95,2:39.95,3:52.95},MAGNETS={1:16,2:30,3:45};
-  var SRC='https://cdn.whop.com/elements/amber/elements.js',token=0,current=null;
-  var $=function(s){return document.querySelector(s)};
-  var gbp=function(n){return '£'+n.toFixed(2)};
-  var esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
-  function loadElements(){
-    if(window.WhopElements)return Promise.resolve();
-    return new Promise(function(ok,ko){
-      var s=document.querySelector('script[data-whop-elements]');
-      if(!s){s=document.createElement('script');s.src=SRC;s.async=true;s.setAttribute('data-whop-elements','');document.head.appendChild(s);}
-      var t0=Date.now(),iv=setInterval(function(){if(window.WhopElements){clearInterval(iv);ok()}else if(Date.now()-t0>10000){clearInterval(iv);ko(new Error('timeout'))}},100);
-      s.addEventListener('error',function(){clearInterval(iv);ko(new Error('blocked'))});
-    });
-  }
-  function getConfig(o){
-    var ac=new AbortController();setTimeout(function(){ac.abort()},6000);
-    return fetch('/api/checkout-config',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kits:o.kits,sq:o.sq,rd:o.rd})})
-      .then(function(r){return r.ok?r.json():null}).catch(function(){return null});
-  }
-  function thankYou(o,id){
-    var u=new URLSearchParams({kits:String(o.kits),value:PRICES[o.kits].toFixed(2)});if(id)u.set('order',id);
-    location.href='/thank-you?'+u.toString();
-  }
-  function fallback(box,o,cfg,why){
-    console.warn('Embedded checkout unavailable:',why);
-    var url=(cfg&&cfg.url)||('https://whop.com/checkout/'+PLANS[o.kits]+'/');
-    box.innerHTML='<div class="pay-fallback"><a href="'+esc(url)+'">Pay '+gbp(PRICES[o.kits])+' securely</a><p>Card, Apple Pay and Google Pay. Processed securely by Whop.</p></div>';
-  }
-  window.calmoOpenPay=function(o){
-    var dlg=$('#whop-dialog'),box=$('#whop-mount');if(!dlg||!box)return false;
-    var shape=o.sq&&o.rd?(o.sq+' Square + '+o.rd+' Round'):(o.rd?'Round':'Square');
-    var name='Calmo DIY Kit × '+o.kits;
-    $('#co-name').textContent=name;$('#co-mini-name').textContent=name;
-    $('#co-detail').textContent=shape+' · '+MAGNETS[o.kits]+' magnets';
-    ['#co-price','#co-total','#co-mini-total'].forEach(function(s){$(s).textContent=gbp(PRICES[o.kits])});
-    $('#co-gifts').innerHTML=(o.gifts||[]).map(function(g){return '<span>🎁 '+esc(g)+'</span>'}).join('');
-    $('#whop-done').hidden=true;box.hidden=false;box.innerHTML='<div class="pay-loading">Loading secure payment…</div>';
-    if($('#cart').open)$('#cart').close();
-    if(!dlg.open)dlg.showModal();
-    var my=++token;
-    try{if(current&&current.destroy)current.destroy()}catch(e){}
-    current=null;
-    var guard=setTimeout(function(){if(my===token&&!$('#whop-pay'))fallback(box,o,null,'slow')},12000);
-    Promise.all([getConfig(o),loadElements().catch(function(e){return e})]).then(function(res){
-      clearTimeout(guard);if(my!==token)return;var cfg=res[0];
-      if(!window.WhopElements)return fallback(box,o,cfg,'script');
-      box.innerHTML='<div id="whop-pay"></div>';
-      var ready=false,timer=setTimeout(function(){if(!ready&&my===token)fallback(box,o,cfg,'timeout')},15000);
-      try{
-        var opts={
-          returnUrl:location.origin+'/thank-you?kits='+o.kits+'&value='+PRICES[o.kits].toFixed(2),
-          onReady:function(){ready=true;clearTimeout(timer)},
-          onError:function(e){console.error('Whop',e&&e.code,e&&e.message);if(!ready){clearTimeout(timer);fallback(box,o,cfg,e&&e.code)}},
-          onComplete:function(r){if(r&&r.result==='payment')thankYou(o,r.paymentId)}
-        };
-        if(cfg&&cfg.id)opts.checkoutConfiguration=cfg.id;else opts.plan=PLANS[o.kits];
-        current=window.WhopElements().checkout.create(opts);
-        current.create('checkout').mount('#whop-pay');
-      }catch(e){clearTimeout(timer);fallback(box,o,cfg,e&&e.message)}
-    });
-    return true;
-  };
-  var close=$('#whop-close');if(close)close.addEventListener('click',function(){token++;try{if(current&&current.destroy)current.destroy()}catch(e){}current=null});
 })();
 </script>
 </body></html>
