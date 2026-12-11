@@ -7,7 +7,7 @@ const STATES = ['pending','processing','shipped','in_transit','out_for_delivery'
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   const { order, email } = req.body || {};
-  if (!order || !email) return res.status(400).json({ error: 'Please enter your order number and email.' });
+  if (typeof order !== 'string' || !order.trim() || typeof email !== 'string' || !email.trim()) return res.status(400).json({ error: 'Please enter your order number and email.' });
   res.setHeader('Cache-Control', 'private, no-store');
 
   try {

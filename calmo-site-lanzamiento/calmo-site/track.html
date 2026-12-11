@@ -63,8 +63,7 @@ function formatDate(value) {
   const date=new Date(value);
   return Number.isNaN(date.valueOf())?'':date.toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'Europe/London'});
 }
-f.onsubmit=async e=>{
-  e.preventDefault();
+async function showOrder(){
   const order=f.order.value.trim(),email=f.email.value.trim();
   if(!order||!/^\S+@\S+\.\S+$/.test(email)){out.innerHTML='<div class="msg err">Please enter your order number and a valid email.</div>';return;}
   b.disabled=true;b.textContent='Checking…';out.innerHTML='';
@@ -90,8 +89,12 @@ f.onsubmit=async e=>{
     });
   }catch(err){out.innerHTML=`<div class="msg err">${esc(err.message)}</div>`;}
   finally{b.disabled=false;b.textContent='Track order';}
-};
-{const q=new URLSearchParams(location.search);if(q.get('order'))f.order.value=q.get('order').slice(0,64);if(q.get('email'))f.email.value=q.get('email').slice(0,120);}
+}
+f.addEventListener('submit',event=>{event.preventDefault();showOrder();});
+const request=new URLSearchParams(location.search);
+f.order.value=(request.get('order')||'').slice(0,64);
+f.email.value=(request.get('email')||'').slice(0,120);
+if(f.order.value&&f.email.value)showOrder();
 </script>
 </body>
 </html>

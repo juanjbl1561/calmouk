@@ -15,6 +15,7 @@ async function redis(cmd) {
   return d.result;
 }
 
+// Preserve existing Redis keys for case-insensitive lookups. The order field keeps Whop’s spelling.
 const key = id => `order:${String(id).trim().toUpperCase()}`;
 
 export async function getOrder(id) {
@@ -24,7 +25,7 @@ export async function getOrder(id) {
 
 export async function saveOrder(id, data) {
   const current = (await getOrder(id)) || {};
-  const next = { ...current, ...data, order: String(id).trim().toUpperCase(), updatedAt: new Date().toISOString() };
+  const next = { ...current, ...data, order: data.order ?? current.order ?? String(id).trim(), updatedAt: new Date().toISOString() };
   await redis(['SET', key(id), JSON.stringify(next)]);
   return next;
 }

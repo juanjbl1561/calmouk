@@ -26,7 +26,7 @@ function layout(title, inner) {
   return `<!doctype html><html><body style="margin:0;background:#f7f3eb;font-family:Arial,Helvetica,sans-serif;color:#252a26">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f3eb;padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:14px;border:1px solid #e2ded6">
-<tr><td style="padding:22px 24px 8px;text-align:center"><img src="${site()}/assets/ce53031fe1-480.webp" alt="Calmo" width="110" style="display:inline-block;width:110px;height:auto"></td></tr>
+<tr><td align="center" style="padding:22px 24px 8px;text-align:center"><img src="https://calmo.co.uk/assets/calmo-logo-email.png" width="110" height="48" alt="Calmo" style="display:block;border:0"></td></tr>
 <tr><td style="padding:8px 28px 4px"><h1 style="font-size:22px;margin:0 0 10px;color:#173f35">${title}</h1>${inner}</td></tr>
 <tr><td style="padding:18px 28px 24px;font-size:12px;color:#656a64;border-top:1px solid #e2ded6">
 Questions? Just reply to this email or write to <a href="mailto:contact@calmo.co.uk" style="color:#173f35">contact@calmo.co.uk</a> · Mon – Sun, 9am to 5pm<br>

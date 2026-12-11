@@ -70,6 +70,7 @@ export default async function handler(req, res) {
     round && round + ' x Round kit (16 magnets)',
   ].filter(Boolean).join(' + ') : metadata.supplier_order || before?.supplierOrder || null;
   const saved = await saveOrder(orderId, {
+    order: orderId,
     email: email.trim().toLowerCase(),
     name: ship?.name || p.user?.name || before?.name || null,
     shippingAddress: ship,
@@ -93,6 +94,18 @@ export default async function handler(req, res) {
     if (await sendEmail({ to: saved.email, ...m, idempotencyKey: 'calmo-confirmation/' + orderId.toLowerCase() }).catch(e => (console.error('confirm email', e), false))) {
       await saveOrder(orderId, { confirmationSentAt: new Date().toISOString() });
     }
+  }
+
+  // A production replay can resend one previously sent confirmation without creating a payment.
+  if (process.env.CALMO_CONFIRMATION_RESEND_ORDER === orderId &&
+      before?.confirmationSentAt && !before.confirmationCorrectionSentAt) {
+    const sent = await sendEmail({
+      to: saved.email,
+      ...confirmationEmail(saved),
+      idempotencyKey: 'calmo-confirmation-correction/' + orderId.toLowerCase(),
+    }).catch(() => false);
+    if (!sent) return res.status(502).json({ error: 'Confirmation email could not be sent' });
+    await saveOrder(orderId, { confirmationCorrectionSentAt: new Date().toISOString() });
   }
 
   // Purchase to Meta through the Conversions API (works even if the browser blocked the pixel).
