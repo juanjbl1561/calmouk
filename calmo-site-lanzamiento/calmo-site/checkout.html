@@ -303,19 +303,29 @@ async function mountCheckout() {
   if (token !== mountToken) return;
   if (!window.WhopElements) return fallback(box, cfg, 'script');
   box.innerHTML = '<div id="whop-pay"></div>';
-  let ready = false;
-  const timer = setTimeout(() => { if (!ready && token === mountToken) fallback(box, cfg, 'timeout'); }, 15000);
-  try {
+  // "Loaded" = Whop has put its form (an iframe) into #whop-pay. We check that directly
+  // instead of waiting for a ready event, so a working form is never replaced.
+  const mount = document.getElementById('whop-pay');
+  const loaded = () => !!mount.querySelector('iframe') || mount.childElementCount > 0;
+  let triedPlan = false;
+  const start = useConfig => {
+    try { if (current && current.destroy) current.destroy(); } catch (e) {}
+    mount.innerHTML = '';
     const opts = {
       returnUrl: location.origin + '/thank-you?kits=' + kits + '&value=' + OFFERS[kits].price.toFixed(2),
-      onReady() { ready = true; clearTimeout(timer); },
-      onError(e) { console.error('Whop', e && e.code, e && e.message); if (!ready) { clearTimeout(timer); fallback(box, cfg, e && e.code); } },
-      onComplete(r) { if (r && r.result === 'payment') thankYou(r.paymentId); },
+      onError(e) {
+        console.error('Whop', e && e.code, e && e.message);
+        if (loaded() || token !== mountToken) return;
+        if (useConfig && !triedPlan) { triedPlan = true; start(false); } // retry without the session
+      },
+      onComplete(r) { if (!r || r.result === 'payment' || r.paymentId) thankYou(r && r.paymentId); },
     };
-    if (cfg && cfg.id) opts.checkoutConfiguration = cfg.id; else opts.plan = plan;
+    if (useConfig) opts.checkoutConfiguration = cfg.id; else opts.plan = plan;
     current = window.WhopElements().checkout.create(opts);
     current.create('checkout').mount('#whop-pay');
-  } catch (e) { clearTimeout(timer); fallback(box, cfg, e && e.message); }
+  };
+  try { start(!!(cfg && cfg.id)); } catch (e) { console.error(e); try { triedPlan = true; start(false); } catch (e2) { return fallback(box, cfg, e2 && e2.message); } }
+  setTimeout(() => { if (token === mountToken && !loaded()) fallback(box, cfg, 'no form after 20s'); }, 20000);
 }
 
 
