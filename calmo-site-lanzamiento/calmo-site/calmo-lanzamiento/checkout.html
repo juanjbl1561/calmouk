@@ -6,7 +6,7 @@
 <title>Checkout | Calmo</title>
 <meta name="robots" content="noindex">
 
-<link rel="preconnect" href="https://js.whop.com">
+<link rel="preconnect" href="https://cdn.whop.com">
 <style>
 :root{--cream:#f7f3eb;--green:#173f35;--green2:#e8f0ec;--ink:#252a26;--muted:#656a64;--line:#e2ded6;--side:#f6f4ef;--red:#942e38}
 *{box-sizing:border-box;min-width:0}
@@ -42,6 +42,8 @@ h1{font-size:22px;letter-spacing:-.02em;margin:0 0 6px;color:var(--ink)}
 .pay-sum li{display:flex;justify-content:space-between;gap:12px}
 .pay-sum span{color:var(--muted)}
 .pay-btn{width:100%;background:var(--green);color:#fff;border:0;border-radius:10px;padding:16px;font-weight:800;font-size:16px;min-height:54px}
+.pay-loading{padding:40px 10px;text-align:center;color:var(--muted);font-size:14px}
+#whop-pay{min-height:520px}
 .pay-btn:disabled{opacity:.7;cursor:wait}
 .pay-note{display:flex;gap:6px;align-items:center;justify-content:center;color:var(--muted);font-size:12.5px;margin:12px 0 0;text-align:center}
 #done{display:none;text-align:center;padding:48px 8px}
@@ -138,8 +140,8 @@ h1{font-size:22px;letter-spacing:-.02em;margin:0 0 6px;color:var(--ink)}
     <div class="main-in">
       <div class="err" id="err" role="alert"></div>
       <div id="checkout-wrap">
-        <h1>Review your order</h1>
-        <p class="sub">Check your kit, then continue to secure payment. Free tracked UK delivery.</p>
+        <h1>Checkout</h1>
+        <p class="sub">Enter your details below. Free tracked UK delivery.</p>
         <div id="whop-mount"></div>
       </div>
       <div id="done" role="status">
@@ -222,43 +224,70 @@ function renderSummary() {
   document.querySelectorAll('.js-total').forEach(el => el.textContent = money(OFFERS[kits].price));
 }
 
-function mountCheckout() {
+// Payment is taken right here with Whop Elements (cdn.whop.com/elements). If it can't load,
+// a button to Whop's own checkout appears instead, so nobody is ever stuck.
+let mountToken = 0, current = null;
+const ELEMENTS_SRC = 'https://cdn.whop.com/elements/amber/elements.js';
+function loadElements() {
+  if (window.WhopElements) return Promise.resolve();
+  return new Promise((ok, ko) => {
+    let s = document.querySelector('script[data-whop-elements]');
+    if (!s) { s = document.createElement('script'); s.src = ELEMENTS_SRC; s.async = true; s.setAttribute('data-whop-elements', ''); document.head.appendChild(s); }
+    const t0 = Date.now(), iv = setInterval(() => {
+      if (window.WhopElements) { clearInterval(iv); ok(); }
+      else if (Date.now() - t0 > 10000) { clearInterval(iv); ko(new Error('Whop Elements did not load')); }
+    }, 100);
+    s.addEventListener('error', () => { clearInterval(iv); ko(new Error('Whop Elements blocked')); });
+  });
+}
+async function getConfig() {
+  try {
+    const r = await fetch('/api/checkout-config', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({kits, sq, rd})});
+    return r.ok ? await r.json() : null;
+  } catch (e) { return null; }
+}
+function thankYou(paymentId) {
+  try { localStorage.removeItem('calmo_cart'); } catch (e) {}
+  const u = new URLSearchParams({kits: String(kits), value: OFFERS[kits].price.toFixed(2)});
+  if (paymentId) u.set('order', paymentId);
+  location.href = '/thank-you?' + u.toString();
+}
+function fallback(box, cfg, why) {
+  console.warn('Embedded checkout unavailable:', why);
+  const url = (cfg && cfg.url) || ('https://whop.com/checkout/' + planFor(kits) + '/');
+  box.innerHTML = `<div class="pay"><p style="margin:0 0 14px;font-size:14px">Our secure payment form is opening in a new step.</p>
+    <a class="pay-btn" style="display:block;text-align:center;text-decoration:none" href="${esc(url)}">Pay ${money(OFFERS[kits].price)} securely</a>
+    <p class="pay-note">Card, Apple Pay and Google Pay. Payment is processed securely by Whop.</p></div>`;
+}
+async function mountCheckout() {
   const plan = planFor(kits), box = document.getElementById('whop-mount'), err = document.getElementById('err');
   if (!plan) { err.textContent = 'Online orders are not open yet. Please check back soon.'; err.classList.add('on'); return; }
   err.classList.remove('on');
-  const o = OFFERS[kits];
-  box.innerHTML = `
-    <div class="pay">
-      <ul class="pay-sum">
-        <li><span>Your kit</span><b>${kits} ${kits === 1 ? 'kit' : 'kits'} · ${esc(shapeLabel())}</b></li>
-        <li><span>Delivery</span><b>Free, tracked, 5–7 working days</b></li>
-        <li><span>Total</span><b>${money(o.price)}</b></li>
-      </ul>
-      <button type="button" id="pay-btn" class="pay-btn">Continue to secure payment</button>
-      <p class="pay-note"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> Card, Apple Pay and Google Pay. Payment is processed securely by Whop.</p>
-    </div>`;
-}
-
-async function goPay() {
-  const btn = document.getElementById('pay-btn'), err = document.getElementById('err');
-  btn.disabled = true; btn.textContent = 'Opening secure payment…';
-  let url = 'https://whop.com/checkout/' + planFor(kits) + '/';
+  const token = ++mountToken;
+  box.innerHTML = '<div class="pay-loading">Loading secure payment…</div>';
+  try { if (current && current.destroy) current.destroy(); } catch (e) {}
+  current = null;
+  const [cfg] = await Promise.all([getConfig(), loadElements().catch(e => e)]);
+  if (token !== mountToken) return;
+  if (!window.WhopElements) return fallback(box, cfg, 'script');
+  box.innerHTML = '<div id="whop-pay"></div>';
+  let ready = false;
+  const timer = setTimeout(() => { if (!ready && token === mountToken) fallback(box, cfg, 'timeout'); }, 15000);
   try {
-    const r = await fetch('/api/checkout-config', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({kits, sq, rd})});
-    const d = r.ok ? await r.json() : null;
-    if (d && d.url) url = d.url;
-  } catch (e) {}
-  try { sessionStorage.setItem('calmo_last', JSON.stringify({kits, value: OFFERS[kits].price})); } catch (e) {}
-  location.href = url;
+    const opts = {
+      returnUrl: location.origin + '/thank-you?kits=' + kits + '&value=' + OFFERS[kits].price.toFixed(2),
+      onReady() { ready = true; clearTimeout(timer); },
+      onError(e) { console.error('Whop', e && e.code, e && e.message); if (!ready) { clearTimeout(timer); fallback(box, cfg, e && e.code); } },
+      onComplete(r) { if (r && r.result === 'payment') thankYou(r.paymentId); },
+    };
+    if (cfg && cfg.id) opts.checkoutConfiguration = cfg.id; else opts.plan = plan;
+    current = window.WhopElements().checkout.create(opts);
+    current.create('checkout').mount('#whop-pay');
+  } catch (e) { clearTimeout(timer); fallback(box, cfg, e && e.message); }
 }
-document.addEventListener('click', e => { if (e.target.closest('#pay-btn')) goPay(); });
 
-window.calmoCheckoutComplete = (planId, receiptId) => {
-  try { localStorage.removeItem('calmo_cart'); } catch (e) {}
-  const u = new URLSearchParams({kits: String(kits), value: OFFERS[kits].price.toFixed(2)});
-  if (receiptId) u.set('order', receiptId);
-  location.href = '/thank-you?' + u.toString();
-};
+
+
 
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-up]');
