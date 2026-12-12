@@ -37,5 +37,16 @@
       "destination": "/:path*",
       "permanent": true
     }
-  ]
+  ],
+  "crons": [
+    {
+      "path": "/api/check-deliveries",
+      "schedule": "15 9 * * *"
+    }
+  ],
+  "functions": {
+    "api/check-deliveries.js": {
+      "maxDuration": 60
+    }
+  }
 }

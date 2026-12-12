@@ -32,6 +32,8 @@ li small{display:block;color:var(--muted)}
 .help{margin-top:26px;font-size:13px;color:var(--muted);text-align:center}
 .help a,.back{color:var(--green)}
 .back{display:inline-block;margin-bottom:18px;font-size:14px}
+
+[hidden]{display:none!important}
 </style>
 <link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png?v=2"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=2"><style>
 .hero{text-align:center;margin:8px 0 26px}
@@ -107,15 +109,25 @@ li small{display:block;color:var(--muted)}
       var response=await fetch('/api/order-receipt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({order:id,receipt:receipt})});
       if(response.ok){
         var data=await response.json(), summary=document.getElementById('receipt-summary');
-        var kits=(data.square||0)+(data.round||0);
-        var parts=[data.square&&data.square+' Square',data.round&&data.round+' Round'].filter(Boolean);
-        if(data.currency==='GBP'&&Number.isFinite(data.amount))parts.push('£'+data.amount.toFixed(2));
-        summary.textContent=parts.join(' · ');summary.hidden=!parts.length;
-        if(data.currency==='GBP'&&data.amount>0&&localStorage.getItem('calmo_consent')==='yes'&&!sessionStorage.getItem('px_'+id)){
+        var kits=data.kits;
+        var shape=data.shape==='Mixed'&&data.square&&data.round?data.square+' Square + '+data.round+' Round':data.shape;
+        var total=Number.isFinite(data.amount)&&data.currency?new Intl.NumberFormat('en-GB',{style:'currency',currency:data.currency}).format(data.amount):null;
+        var fields=[['Shape',shape],['Kits',kits],['Total paid',total],['Email',data.email]];
+        summary.replaceChildren();
+        fields.forEach(function(field){
+          if(field[1]==null)return;
+          var line=document.createElement('span');
+          line.style.display='block';
+          line.textContent=field[0]+': '+field[1];
+          summary.appendChild(line);
+        });
+        summary.hidden=!summary.childElementCount;
+        if(data.order){id=data.order;document.getElementById('order-no').textContent=id;}
+        if(data.currency==='GBP'&&data.amount>0&&localStorage.getItem('calmo_consent')==='yes'&&!localStorage.getItem('px_'+id)){
           !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
           fbq('init','2210559306334127');fbq('track','PageView');
           fbq('track','Purchase',{currency:'GBP',value:data.amount,num_items:kits},{eventID:id});
-          sessionStorage.setItem('px_'+id,'1');
+          localStorage.setItem('px_'+id,'1');
         }
         return;
       }

@@ -12,6 +12,8 @@ export default async function handler(req, res) {
   const square = saved.square_kits;
   const round = saved.round_kits;
   return res.status(200).json({
-    square, round, amount: saved.amount, currency: saved.currency,
+    order: saved.order, shape: saved.shape || null, square, round,
+    kits: saved.kits || ((square || 0) + (round || 0)) || Number(saved.metadata?.kits) || null,
+    amount: saved.amount, currency: saved.currency, email: saved.email || null,
   });
 }

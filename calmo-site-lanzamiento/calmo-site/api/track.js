@@ -54,6 +54,7 @@ export default async function handler(req, res) {
         shipped: parcel?.dates?.shipped || o.shippedAt || null,
         delivered: parcel?.dates?.delivered || o.deliveredAt || null,
       },
+      events: parcel?.events || [],
       hasCarrierEvents: Boolean(parcel?.hasEvents),
     });
   } catch (error) {

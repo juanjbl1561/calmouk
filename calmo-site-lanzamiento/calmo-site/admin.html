@@ -31,6 +31,9 @@ li small{display:block;color:var(--muted)}
 .help{margin-top:26px;font-size:13px;color:var(--muted);text-align:center}
 .help a,.back{color:var(--green)}
 .back{display:inline-block;margin-bottom:18px;font-size:14px}
+.toolbar{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;margin:15px 0}.toolbar label{display:flex;gap:6px;align-items:center}.toolbar input{width:auto}.orders{display:grid;gap:8px;margin:12px 0}.order-card{display:grid;grid-template-columns:minmax(125px,1.5fr) minmax(100px,1fr) repeat(2,minmax(80px,.7fr));align-items:center;gap:6px 12px;padding:10px;border:1px solid var(--line);border-radius:10px;background:white}.order-card button{background:none;color:#173f35;text-align:left;text-transform:none;padding:0;overflow-wrap:anywhere}.order-card small{display:block;color:#5e665f}.admin-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.admin-actions button,.toolbar button{text-transform:none}.admin-actions textarea{width:100%}@media(max-width:540px){.order-card{grid-template-columns:1fr 1fr;}}
+
+[hidden]{display:none!important}
 </style>
 <link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png?v=2"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=2"><style>.kv{font-size:14px;margin:0;display:grid;grid-template-columns:120px 1fr;gap:6px 10px}.kv dt{color:var(--muted)}.kv dd{margin:0;font-weight:600;overflow-wrap:anywhere}.big{background:#e1ebe4;border-radius:10px;padding:12px;font-size:16px;font-weight:800;color:var(--green);margin:12px 0}.ok{border-color:#a4b8a9;background:#f1f7f2}</style>
 </head>
@@ -44,44 +47,84 @@ li small{display:block;color:var(--muted)}
 <label>Order number<input name="order" placeholder="pay_..." autocomplete="off" required></label>
 <button type="submit" id="look">Look up order</button>
 </form>
+<section aria-label="Order list">
+<div class="toolbar"><button type="button" id="list">List orders</button>
+<label><input type="checkbox" id="missing"> Without tracking</label>
+<button type="button" id="more" hidden>Load more</button></div>
+<p id="list-message" aria-live="polite"></p><div class="orders" id="orders"></div>
+</section>
 <div id="out" aria-live="polite"></div>
 <form id="s" hidden novalidate style="margin-top:14px">
+<label>Supplier order<input name="supplierOrder" maxlength="500" autocomplete="off"></label>
 <label>Tracking number<input name="tn" autocomplete="off" required></label>
 <label>Carrier (optional)<input name="carrier" placeholder="e.g. Royal Mail, Evri" autocomplete="off"></label>
-<button type="submit" id="save">Save &amp; email customer</button>
+<button type="submit" id="save">Save order</button>
 </form>
 <div id="out2" aria-live="polite"></div>
 </main>
 <script>
 const $=s=>document.querySelector(s),f=$('#f'),s=$('#s');
+let nextPage=null;
+const kitsFor=o=>o.kits||((o.square_kits||0)+(o.round_kits||0))||o.metadata?.kits||'—';
+const paid=o=>o.amount==null?'—':new Intl.NumberFormat('en-GB',{style:'currency',currency:o.currency||'GBP'}).format(o.amount);
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 try{f.token.value=sessionStorage.getItem('calmo_admin')||''}catch(e){}
 async function call(body){
   const r=await fetch('/api/admin-ship',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+f.token.value.trim()},body:JSON.stringify(body)});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||('Error '+r.status));return d;
 }
-function show(o){
+function addressFor(o){
   const a=o.shippingAddress||{};
-  const addr=[a.name,a.line1||a.address_line1,a.line2||a.address_line2,a.city,a.postal_code||a.postcode,a.country].filter(Boolean).map(esc).join('<br>')||'<i>No address saved</i>';
-  $('#out').innerHTML=`<div class="msg ok"><div class="big">${esc(o.supplierOrder||('Shape: '+(o.shape||'not recorded')))}</div><dl class="kv">
+  return [a.name,a.line1||a.address_line1,a.line2||a.address_line2,a.city,a.state,a.postal_code||a.postcode,a.country].filter(Boolean);
+}
+async function showList(append=false){
+  const message=$('#list-message'), box=$('#orders'), button=append?$('#more'):$('#list');
+  button.disabled=true;message.textContent='Loading orders…';
+  try{
+    const data=await call({action:'list',withoutTracking:$('#missing').checked,offset:append?nextPage:0});
+    if(!append)box.replaceChildren();
+    for(const o of data.orders){
+      const row=document.createElement('div');row.className='order-card';
+      const open=document.createElement('button');open.type='button';open.textContent=o.order;
+      open.addEventListener('click',()=>{f.order.value=o.order;show(o);$('#out').scrollIntoView({block:'start'});});
+      const date=document.createElement('small');date.textContent=o.createdAt ? new Date(o.createdAt).toLocaleDateString('en-GB',{timeZone:'Europe/London'}) : '—';
+      const first=document.createElement('div');first.append(open,date);
+      row.append(first);
+      for(const value of [o.name||'—',(o.shape||'—')+' · '+kitsFor(o),paid(o)+' · '+String(o.status||'').replaceAll('_',' ')]){
+        const span=document.createElement('span');span.textContent=value;row.append(span);
+      }
+      box.append(row);
+    }
+    nextPage=data.next;$('#more').hidden=nextPage===null;
+    message.textContent=box.children.length?'':'No orders match this filter.';
+  }catch(error){message.textContent=error.message;}
+  finally{button.disabled=false;}
+}
+$('#list').onclick=()=>showList();
+$('#more').onclick=()=>showList(true);
+$('#missing').onchange=()=>showList();
+function show(o){
+  const lines=addressFor(o),addr=lines.length?lines.map(esc).join('<br>'):'<i>No address saved</i>';
+  $('#out').innerHTML=`<div class="msg ok"><div class="big">${esc(o.shape||'Shape not recorded')} · ${esc(kitsFor(o))} kit(s)</div><dl class="kv">
   <dt>Order</dt><dd>${esc(o.order)}</dd><dt>Customer</dt><dd>${esc(o.name||'')} · ${esc(o.email)}</dd>
-  <dt>Paid</dt><dd>${o.amount!=null?esc(o.amount)+' '+esc(o.currency||''):'-'}</dd><dt>Ship to</dt><dd>${addr}</dd>
+  <dt>Paid</dt><dd>${esc(paid(o))}</dd><dt>Ship to</dt><dd>${addr}</dd>
   <dt>Status</dt><dd>${esc(o.status)}${o.trackingNumber?' · '+esc(o.trackingNumber):''}</dd>
-  <dt>Emails</dt><dd>${o.confirmationSentAt?'Confirmation sent':'No confirmation sent'}${o.shippedEmailAt?' · Shipping email sent':''}${o.deliveredEmailAt?' · Delivered email sent':''}</dd></dl><button type="button" id="resend-confirmation">Resend confirmation</button><p id="resend-result" aria-live="polite"></p></div>`;
+  <dt>Emails</dt><dd>${o.confirmationSentAt?'Confirmation sent':'No confirmation sent'}${o.shippedEmailAt?' · Shipping email sent':''}${o.deliveredEmailAt?' · Delivered email sent':''}</dd></dl><div class="admin-actions"><button type="button" id="resend-confirmation">Resend confirmation</button>${lines.length?`<button type="button" id="copy-address">Copy address</button>`:""}</div><p id="resend-result" aria-live="polite"></p></div>`;
   $('#resend-confirmation').onclick=async event=>{
     const button=event.currentTarget,result=$('#resend-result');button.disabled=true;
     try{await call({order:o.order,force:true});result.textContent='Confirmation sent.';}
     catch(error){result.textContent=error.message;}
     finally{button.disabled=false;}
   };
-  s.hidden=false;s.tn.value=o.trackingNumber||'';s.carrier.value=o.carrier||'';
+  const copy=$('#copy-address');if(copy)copy.onclick=async()=>{try{await navigator.clipboard.writeText(lines.join('\n'));copy.textContent='Copied';}catch{copy.textContent='Select the address to copy';}};
+  s.hidden=false;s.supplierOrder.value=o.supplierOrder||'';s.tn.value=o.trackingNumber||'';s.carrier.value=o.carrier||'';
 }
 f.onsubmit=async e=>{e.preventDefault();$('#out2').innerHTML='';
   try{sessionStorage.setItem('calmo_admin',f.token.value.trim())}catch(e){}
   try{show(await call({order:f.order.value.trim()}))}catch(err){s.hidden=true;$('#out').innerHTML=`<div class="msg err">${esc(err.message)}</div>`}};
-s.onsubmit=async e=>{e.preventDefault();if(!s.tn.value.trim())return;$('#save').disabled=true;
-  try{const d=await call({order:f.order.value.trim(),trackingNumber:s.tn.value.trim(),carrier:s.carrier.value.trim()||undefined});show(d);
-  $('#out2').innerHTML=`<div class="msg ok">Saved.${d.trackingRegistered?' Registered with Track123.':' Track123 did not register this number. Save again to retry.'}${d.emailed?' The customer has been emailed.':' No dispatch email was sent.'}</div>`}
+s.onsubmit=async e=>{e.preventDefault();$('#save').disabled=true;
+  try{const d=await call({order:f.order.value.trim(),supplierOrder:s.supplierOrder.value.trim(),trackingNumber:s.tn.value.trim()||undefined,carrier:s.carrier.value.trim()||undefined});show(d);
+  $('#out2').innerHTML=`<div class="msg ok">Saved.${d.trackingNumber?(d.trackingRegistered?' Registered with Track123.':' Track123 did not register this number. Save again to retry.') : ''}${d.emailed?' The customer has been emailed.':' No dispatch email was sent.'}</div>`}
   catch(err){$('#out2').innerHTML=`<div class="msg err">${esc(err.message)}</div>`}finally{$('#save').disabled=false}};
 </script>
 </body>

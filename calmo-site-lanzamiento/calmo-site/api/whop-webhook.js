@@ -2,7 +2,7 @@
 // In Whop: Developer → Webhooks → URL https://YOUR-DOMAIN/api/whop-webhook, event "payment.succeeded".
 // Copy the webhook secret into Vercel as WHOP_WEBHOOK_SECRET.
 import crypto from 'node:crypto';
-import { saveOrder, getOrder } from '../lib/store.js';
+import { saveOrder, getOrder, withOrderEmailLock } from '../lib/store.js';
 import { sendConfirmation } from '../lib/order-email.js';
 import { SITE_URL } from '../lib/site.js';
 
@@ -66,11 +66,7 @@ export default async function handler(req, res) {
   const round = count(metadata.calmo_round_kits ?? metadata.round_kits ?? before?.kitShapes?.round);
   const hasShape = square !== null && round !== null && square + round > 0 && square + round <= 3;
   const shape = hasShape ? (square && round ? 'Mixed' : round ? 'Round' : 'Square') : metadata.shape || before?.shape || null;
-  const supplierOrder = hasShape ? [
-    square && square + ' x Square kit (16 magnets)',
-    round && round + ' x Round kit (16 magnets)',
-  ].filter(Boolean).join(' + ') : metadata.supplier_order || before?.supplierOrder || null;
-  const saved = await saveOrder(orderId, {
+  await saveOrder(orderId, {
     order: orderId,
     email: email.trim().toLowerCase(),
     name: ship?.name || p.user?.name || before?.name || null,
@@ -84,7 +80,7 @@ export default async function handler(req, res) {
     square_kits: hasShape ? square : null,
     round_kits: hasShape ? round : null,
     ...(hasShape && { kitShapes: { square, round } }),
-    supplierOrder,
+    kits: hasShape ? square + round : count(metadata.kits) || before?.kits || null,
     metadata,
     createdAt: before?.createdAt || p.created_at || new Date().toISOString(),
   });
@@ -95,18 +91,27 @@ export default async function handler(req, res) {
   });
 
   // Purchase to Meta through the Conversions API (works even if the browser blocked the pixel).
-  if (amount > 0 && currency === 'GBP' && !saved.metaPurchaseSentAt) {
-    const sent = await sendMetaPurchase({ orderId, email: saved.email, amount, currency, ship })
-      .catch(() => false);
-    if (sent) await saveOrder(orderId, { metaPurchaseSentAt: new Date().toISOString() });
+  let metaSent = true;
+  if (amount > 0 && currency === 'GBP') {
+    metaSent = await withOrderEmailLock(orderId, 'meta-purchase', async () => {
+      const order = await getOrder(orderId);
+      if (order.metaPurchaseSentAt) return true;
+      const sent = await sendMetaPurchase({
+        orderId: order.order, email: order.email, amount: order.amount, currency: order.currency,
+        ship: order.shippingAddress, createdAt: order.createdAt,
+      });
+      if (sent) await saveOrder(orderId, { metaPurchaseSentAt: new Date().toISOString() });
+      return sent;
+    }).catch(() => false);
   }
+  if (!metaSent) return res.status(502).json({ error: 'Meta Purchase not confirmed' });
   if (!emailed) return res.status(502).json({ error: 'Confirmation email not sent' });
   return res.status(200).json({ ok: true });
 }
 
 const sha = v => v ? crypto.createHash('sha256').update(String(v).trim().toLowerCase()).digest('hex') : undefined;
 
-async function sendMetaPurchase({ orderId, email, amount, currency, ship }) {
+async function sendMetaPurchase({ orderId, email, amount, currency, ship, createdAt }) {
   const token = process.env.META_CAPI_TOKEN;
   const pixel = process.env.META_PIXEL_ID || '2210559306334127';
   if (!token) return;
@@ -119,7 +124,7 @@ async function sendMetaPurchase({ orderId, email, amount, currency, ship }) {
   const body = {
     data: [{
       event_name: 'Purchase',
-      event_time: Math.floor(Date.now() / 1000),
+      event_time: Math.floor((Date.parse(createdAt) || Date.now()) / 1000),
       event_id: String(orderId),             // same id = Meta drops duplicates
       action_source: 'website',
       event_source_url: SITE_URL,
@@ -131,6 +136,7 @@ async function sendMetaPurchase({ orderId, email, amount, currency, ship }) {
   const r = await fetch(`https://graph.facebook.com/v21.0/${pixel}/events?access_token=${encodeURIComponent(token)}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
-  if (!r.ok) console.error('Meta CAPI error', r.status);
-  return r.ok;
+  if (!r.ok) { console.error('Meta CAPI error', r.status); return false; }
+  const result = await r.json();
+  return result.events_received === 1;
 }

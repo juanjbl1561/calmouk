@@ -37,6 +37,9 @@ li small{display:block;color:var(--muted)}
 .progress li.done{border-color:var(--green);color:var(--green)}.progress li.done:before{background:var(--green)}
 .progress small{display:block;font-size:11px}.parcel{display:flex;gap:10px;justify-content:space-between;align-items:center;background:#f7f3eb;padding:10px 12px;border-radius:9px;overflow-wrap:anywhere}
 .parcel button{padding:8px 12px;font-size:13px;flex:none;text-transform:none}
+.events{list-style:none;padding:0;margin:12px 0}.events li{padding:8px 0;border-top:1px solid var(--line)}.events time{font-size:12px;color:#656963}.another{font-size:13px;margin-top:10px}.another a{color:#173f35}
+
+[hidden]{display:none!important}
 </style>
 <link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png?v=2"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=2"></head>
 <body>
@@ -44,13 +47,14 @@ li small{display:block;color:var(--muted)}
 <main>
 <a class="back" href="/">← Back to the shop</a>
 <h1>Track your order</h1>
-<p class="sub">Enter your order number and the email you used at checkout. Your order number starts with <b>pay_</b> and is in your receipt email.</p>
+<p class="sub" id="instructions">Enter your order number and the email you used at checkout. Your order number starts with <b>pay_</b> and is in your receipt email.</p>
 <form id="f" novalidate>
 <label>Order number<input name="order" required autocomplete="off" placeholder="e.g. pay_kGzPtnO1G0HqqE"></label>
 <label>Email<input name="email" type="email" required autocomplete="email" placeholder="you@example.com"></label>
 <button id="b" type="submit">Track order</button>
 </form>
 <div id="out" aria-live="polite"></div>
+<p class="another" id="another" hidden><a href="/track">Track another order</a></p>
 <p class="help">Need a hand? Email <a href="mailto:contact@calmo.co.uk">contact@calmo.co.uk</a> · We reply within 24 hours.</p>
 </main>
 <script>
@@ -71,17 +75,22 @@ async function showOrder(token){
     const r=await fetch('/api/track',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(token?{order,t:token}:{order,email})});
     const d=await r.json();
     if(!r.ok)throw new Error(d.error||'We couldn’t find that order.');
-    if(token)f.hidden=true;
+    if(token){f.hidden=true;document.getElementById('instructions').hidden=true;document.getElementById('another').hidden=false;}
     const stage=d.status==='delivered'?3:d.trackingNumber?2:d.status==='processing'?1:0;
     const steps=STEPS.map(([key,label],index)=>{
       const date=formatDate(d.dates?.[key]);
       return '<li class="'+(index<=stage?'done':'')+'">'+label+(date?'<small>'+esc(date)+'</small>':'')+'</li>';
     }).join('');
     const number=d.trackingNumber;
+    const events=(d.events||[]).map(item=>{
+      const date=formatDate(item.time);
+      return LABEL[item.status]&&date?'<li>'+esc(LABEL[item.status])+' · <time datetime="'+esc(item.time)+'">'+esc(date)+'</time></li>':'';
+    }).filter(Boolean).join('');
     out.innerHTML='<div class="msg"><p class="status">'+esc(LABEL[d.status]||LABEL.pending)+'</p><p class="meta">Order '+esc(d.order)+'</p>'+
       '<ol class="progress" aria-label="Order progress">'+steps+'</ol>'+
       (number?'<p class="parcel"><span><small>Tracking number</small><br><b>'+esc(number)+'</b></span><button type="button" id="copy-number">Copy</button></p>':'<p>We’ll email you as soon as your kit ships.</p>')+
       (number&&!d.hasCarrierEvents?'<p>Tracking updates will appear when the carrier scans your parcel.</p>':'')+
+      (events?'<details><summary>Tracking events</summary><ol class="events">'+events+'</ol></details>':'')+
       (d.lastMile?'<p><a href="'+esc(d.lastMile.url)+'" target="_blank" rel="noopener noreferrer">Track with '+esc(d.lastMile.carrier)+'</a></p>':'')+'</div>';
     const copy=document.getElementById('copy-number');
     copy?.addEventListener('click',async()=>{
